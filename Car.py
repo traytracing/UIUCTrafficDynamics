@@ -62,12 +62,15 @@ class Simulation:
         dvdt = np.zeros(n)
         free = [True if cars[i+1].length - cars[i].length >= 300 else False 
                 for i in range(n-1)] # if two vehicles are adequately spaced (300m), treat one behind as free
+        free.append(True)  # nth car is leading / free-road
         
         for i in range(n):
             
             if not free[i]: # any car that is not free (assumes nth car is leading)
                 s = xs[i+1] - xs[i] - cars[i+1].length
                 del_v = vs[i] - vs[i+1] # positive del_v means vehicle is approaching the one in front
+            else:
+                s, del_v = 1.0, 0.0
 
             dvdt[i] = cars[i].idm_accel(s, del_v, free[i]) 
 
