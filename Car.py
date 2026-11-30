@@ -53,26 +53,33 @@ class Car:
 
 class Simulation:
 
-    def simulate(t, y, cars):
+    def simulate(t, y, cars, road_length=None):
+        """
+        road_length : if given, the road is a ring of this circumference and
+                      the front car follows car 0 around the loop.
+                      If None, the road is open and the front car is free.
+        """
         n = len(cars)
 
         xs, vs = y[:,0], y[:,1]
 
         dxdt = vs
         dvdt = np.zeros(n)
-        free = [True if cars[i+1].length - cars[i].length >= 300 else False 
-                for i in range(n-1)] # if two vehicles are adequately spaced (300m), treat one behind as free
-        free.append(True)  # nth car is leading / free-road
-        
-        for i in range(n):
-            
-            if not free[i]: # any car that is not free (assumes nth car is leading)
-                s = xs[i+1] - xs[i] - cars[i+1].length
-                del_v = vs[i] - vs[i+1] # positive del_v means vehicle is approaching the one in front
-            else:
-                s, del_v = 1.0, 0.0
 
-            dvdt[i] = cars[i].idm_accel(s, del_v, free[i]) 
+        for i in range(n):
+            j = (i + 1) % n  # car ahead -> wraps to car 0 on a ring
+
+            if j == 0 and road_length is None:  # open road - front car is free
+                s, del_v, free = 1.0, 0.0, True
+            else:
+                gap = xs[j] - xs[i]
+                if road_length is not None:
+                    gap %= road_length  # distance ahead measured around ring
+                s = gap - cars[j].length  # bumper-to-bumper
+                del_v = vs[i] - vs[j]  # positive del_v means vehicle is approaching vehicle in front
+                free = s >= 300  # adequately spaced (300m) so treat as free road
+
+            dvdt[i] = cars[i].idm_accel(s, del_v, free)
 
         return np.array([dxdt, dvdt])
 

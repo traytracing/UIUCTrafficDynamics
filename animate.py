@@ -14,17 +14,18 @@ LEADER_SLOW_START = 10.0
 LEADER_SLOW_DURATION = 10.0
 
 
-def step(cars, xs, vs, dt):
+def step(cars, xs, vs, dt, road_length=None):
     """
-    One Euler step on a straight line. Vehicle dynamics come entirely from
-    Car.Simulation.simulate / Car.idm_accel. Positions do not wrap.
+    One Euler step. Vehicle dynamics come entirely from
+    Car.Simulation.simulate / Car.idm_accel. If road_length is given the
+    road is a ring (front car follows car 0); positions are stored unwrapped.
     """
     for i, car in enumerate(cars):
         car.x = xs[i]
         car.v = vs[i]
 
     y = np.column_stack([xs, vs])
-    dxdt, dvdt = Simulation.simulate(0.0, y, cars)
+    dxdt, dvdt = Simulation.simulate(0.0, y, cars, road_length)
 
     vs_new = np.maximum(vs + dvdt * dt, 0.0)
     xs_new = xs + vs_new * dt
@@ -82,7 +83,7 @@ def run_jam_simulation(
         else:
             cars[leader_idx].v0 = leader_v0_nominal
 
-        xs, vs = step(cars, xs, vs, dt)
+        xs, vs = step(cars, xs, vs, dt, road_length)
         t_hist[k + 1] = t
         x_hist[k + 1] = xs
         v_hist[k + 1] = vs
@@ -157,6 +158,7 @@ def animate_circle(history, road_length=None, interval=30, trail=False):
     )
     fig._traffic_anim = anim
     plt.tight_layout()
+    anim.save("ring.gif", writer="pillow", fps=30) 
     plt.show()
     return anim
 
@@ -196,7 +198,7 @@ def animate_grid(history, road_length=None, n_bins=120):
     )
     ax.set_xlabel("position along road (m, folded)")
     ax.set_ylabel("time (s)")
-    ax.set_title("space–time traffic flow (color = speed)")
+    ax.set_title("space-time traffic flow (color = speed)")
     cbar = fig.colorbar(im, ax=ax)
     cbar.set_label("speed (m/s)")
     plt.tight_layout()
