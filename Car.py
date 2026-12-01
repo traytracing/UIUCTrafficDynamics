@@ -47,6 +47,7 @@ class Car:
         This acceleration model is presented here: 
         https://en.wikipedia.org/wiki/Intelligent_driver_model.
 
+        v : 
         s : bumper-to-bumper distance to the next vehicle
         del_v : velocity difference to next vehicle
         free : flag representing if no vehicles in front
@@ -55,12 +56,12 @@ class Car:
 
         s_star = self.s0 + v*self.T + (v*del_v)/(2*np.sqrt(self.a*self.b)) if not free else 0
         
-        return self.a*(1-(self.v/self.v0)**self.delta-(s_star/s)**2)
+        return self.a*(1-(v/self.v0)**self.delta-(s_star/s)**2)
     
 
 class Simulation:
 
-    def simulate(t, y, cars, road_length=None):
+    def simulate(t, y, cars, lanes, road_length=None):
         """
         road_length : if given, the road is a ring of this circumference and
                       the front car follows car 0 around the loop.
@@ -74,47 +75,62 @@ class Simulation:
         dvdt = np.zeros(n)
 
         for i in range(n):
-            j = (i + 1) % n  # car ahead -> wraps to car 0 on a ring
-
-            if j == 0 and road_length is None:  # open road - front car is free
-                s, del_v, free = 1.0, 0.0, True
-            else:
-                gap = xs[j] - xs[i]
-                if road_length is not None:
-                    gap %= road_length  # distance ahead measured around ring
-                s = gap - cars[j].length  # bumper-to-bumper
-                del_v = vs[i] - vs[j]  # positive del_v means vehicle is approaching vehicle in front
-                free = s >= 300  # adequately spaced (300m) so treat as free road
-
-            dvdt[i] = cars[i].idm_accel(vs[i], s, del_v, free)
+            leader, _ = Simulation.neighbors(i, lanes[i], xs, lanes, road_length)  
+            dvdt[i] = Simulation.accel(i, leader, cars, xs, vs, road_length)
 
         return np.array([dxdt, dvdt])
 
     def neighbors(i, lane, xs, lanes, road_length): # closest neighbors to car c in given lane (not necessarily same lane)
 
-        followers, leaders = [], []
+        leader, follower = -1, -1
+        best_ahead, best_behind = np.inf, np.inf
 
         for j in range(len(lanes)):
-            if i == j:
+            
+            if i == j or lanes[j] != lane:
                 continue
 
-            if lane[j] == lane:
+            if road_length is None: # straight road
+                gap = xs[j] - xs[i]
+                ahead = gap if gap >= 0 else np.inf
+                behind = gap if gap < 0 else np.inf
 
-                if road_length is None: # straight road
-                    gap = xs[j] - xs[i]
+            else: # ring road
+                 ahead = (xs[j] - xs[i]) % road_length
+                 behind = road_length - ahead
 
-                else: # ring road
-                    gap = xs[j] - xs[i] % road_length
-
-                if gap < 0:
-                    followers.append([gap, j])
+            if ahead < best_ahead:
+                best_ahead, leader = ahead, j
                 
-                else:
-                    leaders.append([gap, j])
+            if behind < best_behind:
+                best_behind, follower = -behind, j
                 
-        return (min(leaders[:,0][1]), max(followers[:,0][1]))
+        return leader, follower
     
-    def mobil_lane_change(lanes):
+    
+    #def idm_accel(self, v, s, del_v, free):
+
+    def accel(i, j, cars, xs, vs, road_length):
+
+        if i == -1:
+            return 0.0 # no follower (result of calls from MOBIL lane change)
+
+        if j == -1: 
+            return cars[i].idm_accel(vs[i], 1.0, 0.0, True)
+        
+        gap = xs[j] - xs[i]
+
+        if road_length is not None:
+            gap %= road_length  # car ahead -> wraps to car 0 on a ring
+        
+        s = gap - cars[j].length  # bumper-to-bumper
+        del_v = vs[i] - vs[j]  # positive del_v means vehicle is approaching vehicle in front
+        
+        return cars[i].idm_accel(vs[i], s, del_v, s>=300)
+
+    
+    def mobil_lane_change(self, cars, xs, vs, lanes, n_lanes, road_length, rng, dt, b_safe=4.0, 
+                          da_th=0.1, cooldown=2.0):
 
         """
         This model describes when it is safe for a vehicle to change lanes
@@ -129,8 +145,57 @@ class Simulation:
         https://www.mtreiber.de/publications/MOBIL_TRB.pdf.
         
         """
+
+        order = rng.permutation(len(cars)) # order to check lane changes; using a random order so that front/back  
+                                           # does not get lane change priority everytime
+
+        for i in order: # i is an index representing a car in cars
+
+            if cars[i].lc_timer <= 0:
+
+                same_lane_leader, same_lane_follower = self.neighbors(i, cars[i].lane, xs, lanes, road_length)
+                incentive_l, incentive_r = -np.inf, -np.inf
+
+                a_c  = self.accel(i, same_lane_leader, cars, xs, vs, road_length)
+                a_o = self.accel(same_lane_follower, i, cars, xs, vs, road_length)
+                tilde_a_o = self.accel(same_lane_follower, same_lane_leader, cars, xs, vs, road_length)
+
+                delta_a_o = tilde_a_o - a_o
+
+                # lane change left
+                if cars[i].lane > 0:
+                    left_lane_leader, left_lane_follower = self.neighbors(i, cars[i].lane-1, xs, lanes, road_length)
+                    a_n_l = self.accel(left_lane_follower, left_lane_leader, cars, xs, vs, road_length)
+                    tilde_a_c_l = self.accel(i, left_lane_leader, cars, xs, vs, road_length)
+                    tilde_a_n_l = self.accel(left_lane_follower, i, cars, xs, vs, road_length)
+
+                    if tilde_a_n_l >= -b_safe:  # safety criterion
+                        incentive_l = (tilde_a_c_l - a_c) + cars[i].p * ((tilde_a_n_l - a_n_l) + delta_a_o)
+
+
+                # lane change right
+                if cars[i].lane < n_lanes - 1:
+                    right_lane_leader, right_lane_follower = self.neighbors(i, cars[i].lane+1, xs, lanes, road_length)
+                    a_n_r = self.accel(right_lane_follower, right_lane_leader, cars, xs, vs, road_length)
+                    tilde_a_c_r = self.accel(i, right_lane_leader, cars, xs, vs, road_length)
+                    tilde_a_n_r = self.accel(right_lane_follower, i, cars, xs, vs, road_length)
+
+                    if tilde_a_n_r >= -b_safe:
+                        incentive_r = (tilde_a_c_r - a_c) + cars[i].p * ((tilde_a_n_r - a_n_r) + delta_a_o)
+
+
+                # incentive criterion
+                best = max(incentive_l, incentive_r)
+
+                if best > da_th:
+                    # if both criterion satisfied, update state of vehicle immediately (so other
+                    # vehicles can see this state)
+                    new_lane = cars[i].lane-1 if best == incentive_l else cars[i].lane+1
+                    lanes[i] = new_lane
+                    cars[i].lane = new_lane
+                    cars[i].lc_timer = cooldown
+
+
+            else:
+                cars[i].lc_timer -= dt
         
-        # safety criterion
-
-
-        # incentive criterion
