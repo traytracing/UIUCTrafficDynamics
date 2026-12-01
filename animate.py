@@ -4,6 +4,7 @@ from matplotlib.animation import FuncAnimation
 from matplotlib.colors import Normalize
 from Car import Car, Simulation
 from controls import TrafficLight, StopSign, step_with_controls
+from network import DIRS, run_intersection_simulation
 
 #default scenario parameters (build upon these)
 ROAD_LENGTH = 300.0
@@ -346,6 +347,69 @@ def animate_grid(history, road_length=None, n_bins=120):
     return fig, ax
 
 
+def animate_intersection(history, interval=30, view=50.0):
+    #four-way view: one line per lane, dots for cars, light squares or stop octagons at each line.
+    net = history["net"]
+    controller = history["controller"]
+    frames_data = history["frames"]
+    stride = max(1, len(frames_data) // 600)
+    frames = np.arange(0, len(frames_data), stride)
+
+    vmax = max(max((float(f["v"].max()) for f in frames_data if len(f["v"])), default=1.0), 1.0)
+    norm = Normalize(vmin=0.0, vmax=vmax)
+    cmap = plt.cm.RdYlGn
+    phase_color = {"green": "tab:green", "yellow": "gold", "red": "tab:red"}
+
+    fig, ax = plt.subplots(figsize=(7, 7))
+    ax.set_aspect("equal")
+    L, H = net.road_length, net.half
+    for e in DIRS:
+        for lane in range(net.n_lanes):
+            for pts in ([net.inbound_xy(e, 0.0, lane), net.inbound_xy(e, L, lane)],
+                        [net.outbound_xy(e, 0.0, lane), net.outbound_xy(e, L, lane)]):
+                pts = np.array(pts)
+                ax.plot(pts[:, 0], pts[:, 1], color="0.7", lw=3, zorder=0)
+        d = DIRS[e]
+        ax.plot([d[0] * H, d[0] * (H + L)], [d[1] * H, d[1] * (H + L)], color="0.35", lw=1, ls="--", zorder=1)
+    ax.plot([-H, H, H, -H, -H], [-H, -H, H, H, -H], color="0.35", lw=1, zorder=1)
+
+    lamps = {}
+    for e in DIRS:
+        mx, my = net.inbound_xy(e, L, net.n_lanes)
+        if controller.phase(0.0, e) is not None:
+            lamps[e] = ax.scatter([mx], [my], s=120, c=phase_color["green"], marker="s", edgecolors="k", zorder=2)
+        elif controller.stops(e):
+            ax.scatter([mx], [my], s=120, c="tab:red", marker="8", edgecolors="k", zorder=2)
+
+    scat = ax.scatter([], [], s=40, c=[], cmap=cmap, norm=norm, zorder=3, edgecolors="k", linewidths=0.5)
+    title = ax.set_title("")
+    lim = H + min(view, L)
+    ax.set_xlim(-lim, lim)
+    ax.set_ylim(-lim, lim)
+    ax.axis("off")
+    cbar = fig.colorbar(scat, ax=ax, fraction=0.046, pad=0.04)
+    cbar.set_label("speed (m/s)")
+
+    def update(fi):
+        f = frames_data[frames[fi]]
+        scat.set_offsets(f["xy"])
+        scat.set_array(f["v"])
+        for e, lamp in lamps.items():
+            lamp.set_color(phase_color[f["phase"][e]])
+            lamp.set_edgecolor("k")
+        extra = ""
+        if lamps:
+            extra = f"  NS={f['phase']['N']} EW={f['phase']['E']}"
+        title.set_text(f"{history['mode']}  t = {f['t']:.1f} s  cars={len(f['v'])}{extra}")
+        return [scat, title, *lamps.values()]
+
+    anim = FuncAnimation(fig, update, frames=len(frames), interval=interval, blit=False, repeat=True)
+    fig._traffic_anim = anim
+    plt.tight_layout()
+    plt.show()
+    return anim
+
+
 def demo_circle(grid=True):
     #leader-slowdown jam on a straight line, shown curved into a circle.
     _cars, history = run_jam_simulation()
@@ -364,10 +428,20 @@ def demo_block(grid=True):
     return history
 
 
+def demo_intersection(mode, grid=True):
+    #four-way intersection with routed cars; grid is ignored (cars spawn and leave).
+    history = run_intersection_simulation(mode)
+    animate_intersection(history)
+    return history
+
+
 #add new demos here so they show up on the command line
 DEMOS = {
     "circle": demo_circle,
     "block": demo_block,
+    "intersection_stop": lambda grid=True: demo_intersection("all_way", grid),
+    "intersection_twoway": lambda grid=True: demo_intersection("two_way", grid),
+    "intersection_light": lambda grid=True: demo_intersection("signal", grid),
 }
 
 
