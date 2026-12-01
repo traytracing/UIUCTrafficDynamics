@@ -196,7 +196,7 @@ def step_with_controls(cars, xs, vs, dt, controls, t, road_length):
     dvdt = np.zeros(n)
     for i, car in enumerate(cars):
         s, del_v, free = effective_leader(i, cars, xs, vs, controls, t, road_length)
-        dvdt[i] = car.idm_accel(s, del_v, free)
+        dvdt[i] = car.idm_accel(vs[i], s, del_v, free)
 
     vs_new = np.maximum(vs + dvdt * dt, 0.0)
     xs_new = (xs + vs_new * dt) % road_length

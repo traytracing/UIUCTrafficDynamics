@@ -32,7 +32,8 @@ def step(cars, xs, vs, dt, road_length=None):
         car.v = vs[i]
 
     y = np.column_stack([xs, vs])
-    dxdt, dvdt = Simulation.simulate(0.0, y, cars, road_length)
+    lanes = [car.lane for car in cars]
+    dxdt, dvdt = Simulation.simulate(0.0, y, cars, lanes, road_length)
 
     vs_new = np.maximum(vs + dvdt * dt, 0.0)
     xs_new = xs + vs_new * dt
