@@ -1,0 +1,70 @@
+{
+ "quad": {
+  "surges": [
+   {
+    "change": "09:20",
+    "peak": 0.54,
+    "base": 0.13,
+    "ratio": 4.18
+   },
+   {
+    "change": "10:50",
+    "peak": 2.68,
+    "base": 0.18,
+    "ratio": 14.77
+   },
+   {
+    "change": "12:20",
+    "peak": 1.47,
+    "base": 1.22,
+    "ratio": 1.21
+   },
+   {
+    "change": "13:50",
+    "peak": 4.07,
+    "base": 0.73,
+    "ratio": 5.56
+   },
+   {
+    "change": "15:20",
+    "peak": 1.22,
+    "base": 1.69,
+    "ratio": 0.72
+   }
+  ],
+  "aggregate_ratio": 2.52,
+  "static_subtracted": 0,
+  "daily_mean": 0.75
+ },
+ "alma": {
+  "surges": [
+   {
+    "change": "10:50",
+    "peak": 0.02,
+    "base": 0.03,
+    "ratio": 0.71
+   },
+   {
+    "change": "12:20",
+    "peak": 0.16,
+    "base": 0.0,
+    "ratio": 98.0
+   },
+   {
+    "change": "13:50",
+    "peak": 0.04,
+    "base": 0.49,
+    "ratio": 0.08
+   },
+   {
+    "change": "15:20",
+    "peak": 0.08,
+    "base": 0.26,
+    "ratio": 0.29
+   }
+  ],
+  "aggregate_ratio": 0.38,
+  "static_subtracted": 3,
+  "daily_mean": 0.31
+ }
+}
