@@ -840,7 +840,7 @@ class Sim:
             xs = np.array([self.pos[i] for i in members])
             vs = np.array([self.v[i] for i in members])
             with np.errstate(divide="ignore", invalid="ignore"):
-                Simulation.mobil_lane_change(Simulation, group, xs, vs, lanes, n, None, self.rng, MOBIL_EVERY)
+                Simulation.mobil(Simulation, group, xs, vs, lanes, n, None, self.rng, MOBIL_EVERY)
             for i, c in zip(members, group):
                 k_new = n - 1 - c.lane
                 if self.lane_off[a] + k_new != self.lane[i]:

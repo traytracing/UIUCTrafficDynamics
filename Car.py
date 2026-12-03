@@ -114,7 +114,7 @@ class Simulation:
             return 0.0 # no follower (result of calls from MOBIL lane change)
 
         if j == -1: 
-            return cars[i].idm_accel(1.0, 0.0, True)
+            return cars[i].idm_accel(1.0, 0.0, True) # no leader
         
         gap = xs[j] - xs[i]
 
@@ -127,7 +127,7 @@ class Simulation:
         return cars[i].idm_accel(s, del_v, s>=300)
 
     
-    def mobil_lane_change(self, cars, xs, vs, lanes, n_lanes, road_length, rng, dt, b_safe=4.0, 
+    def mobil(self, cars, xs, vs, lanes, n_lanes, road_length, rng, dt, b_safe=4.0, 
                           da_th=0.1, cooldown=2.0):
 
         """

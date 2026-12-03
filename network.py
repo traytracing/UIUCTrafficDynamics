@@ -171,7 +171,7 @@ def _lane_changes(cars, net, rng, dt):
             vs = np.array([c.v for c in group])
             lanes = [c.lane for c in group]
             with np.errstate(divide="ignore", invalid="ignore"):
-                Simulation.mobil_lane_change(Simulation, group, xs, vs, lanes, net.n_lanes, None, rng, dt)
+                Simulation.mobil(Simulation, group, xs, vs, lanes, net.n_lanes, None, rng, dt)
 
 
 def step_network(cars, dt, controller, t, net, rng=None):

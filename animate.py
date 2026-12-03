@@ -208,7 +208,7 @@ def run_merge_simulation(
     for k in range(n_steps):
         xs, vs = step(cars, xs, vs, dt, road_length=None)
         lanes = np.array([c.lane for c in cars], dtype=int)
-        Simulation.mobil_lane_change(Simulation, cars, xs, vs, lanes, n_lanes, None, rng, dt)
+        Simulation.mobil(Simulation, cars, xs, vs, lanes, n_lanes, None, rng, dt)
         t_hist[k + 1] = (k + 1) * dt
         x_hist[k + 1] = xs
         v_hist[k + 1] = vs
