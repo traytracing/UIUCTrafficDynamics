@@ -93,7 +93,7 @@ class Simulation:
             if road_length is None: # straight road
                 gap = xs[j] - xs[i]
                 ahead = gap if gap >= 0 else np.inf
-                behind = gap if gap < 0 else np.inf
+                behind = -gap if gap < 0 else np.inf # need positive distance
 
             else: # ring road
                  ahead = (xs[j] - xs[i]) % road_length
@@ -103,7 +103,7 @@ class Simulation:
                 best_ahead, leader = ahead, j
                 
             if behind < best_behind:
-                best_behind, follower = -behind, j
+                best_behind, follower = behind, j
                 
         return leader, follower
     
@@ -126,7 +126,17 @@ class Simulation:
         
         return cars[i].idm_accel(s, del_v, s>=300)
 
-    
+
+    def bumper_gap(f, l, cars, xs, road_length):  # gap from follower f's front bumper to leader l's rear bumper
+
+        gap = xs[l] - xs[f]
+
+        if road_length is not None:
+            gap %= road_length
+
+        return gap - cars[l].length
+
+
     def mobil(self, cars, xs, vs, lanes, n_lanes, road_length, rng, dt, b_safe=4.0, 
                           da_th=0.1, cooldown=2.0):
 
@@ -163,23 +173,32 @@ class Simulation:
                 # lane change left
                 if cars[i].lane > 0:
                     left_lane_leader, left_lane_follower = self.neighbors(i, cars[i].lane-1, xs, lanes, road_length)
-                    a_n_l = self.accel(left_lane_follower, left_lane_leader, cars, xs, vs, road_length)
-                    tilde_a_c_l = self.accel(i, left_lane_leader, cars, xs, vs, road_length)
-                    tilde_a_n_l = self.accel(left_lane_follower, i, cars, xs, vs, road_length)
+                    
+                    space = not ((left_lane_leader != -1 and self.bumper_gap(i, left_lane_leader, cars, xs, road_length) <= 0) or
+                                 (left_lane_follower != -1 and self.bumper_gap(left_lane_follower, i, cars, xs, road_length) <= 0))
 
-                    if tilde_a_n_l >= -b_safe:  # safety criterion
-                        incentive_l = (tilde_a_c_l - a_c) + cars[i].p * ((tilde_a_n_l - a_n_l) + delta_a_o)
+                    if space:
+                        a_n_l = self.accel(left_lane_follower, left_lane_leader, cars, xs, vs, road_length)
+                        tilde_a_c_l = self.accel(i, left_lane_leader, cars, xs, vs, road_length)
+                        tilde_a_n_l = self.accel(left_lane_follower, i, cars, xs, vs, road_length)
 
+                        if tilde_a_n_l >= -b_safe:  # safety criterion
+                            incentive_l = (tilde_a_c_l - a_c) + cars[i].p * ((tilde_a_n_l - a_n_l) + delta_a_o)
 
                 # lane change right
                 if cars[i].lane < n_lanes - 1:
                     right_lane_leader, right_lane_follower = self.neighbors(i, cars[i].lane+1, xs, lanes, road_length)
-                    a_n_r = self.accel(right_lane_follower, right_lane_leader, cars, xs, vs, road_length)
-                    tilde_a_c_r = self.accel(i, right_lane_leader, cars, xs, vs, road_length)
-                    tilde_a_n_r = self.accel(right_lane_follower, i, cars, xs, vs, road_length)
 
-                    if tilde_a_n_r >= -b_safe:
-                        incentive_r = (tilde_a_c_r - a_c) + cars[i].p * ((tilde_a_n_r - a_n_r) + delta_a_o)
+                    space = not ((right_lane_leader != -1 and self.bumper_gap(i, right_lane_leader, cars, xs, road_length) <= 0) or
+                                 (right_lane_follower != -1 and self.bumper_gap(right_lane_follower, i, cars, xs, road_length) <= 0))
+                    
+                    if space:
+                        a_n_r = self.accel(right_lane_follower, right_lane_leader, cars, xs, vs, road_length)
+                        tilde_a_c_r = self.accel(i, right_lane_leader, cars, xs, vs, road_length)
+                        tilde_a_n_r = self.accel(right_lane_follower, i, cars, xs, vs, road_length)
+
+                        if tilde_a_n_r >= -b_safe:
+                            incentive_r = (tilde_a_c_r - a_c) + cars[i].p * ((tilde_a_n_r - a_n_r) + delta_a_o)
 
 
                 # incentive criterion
