@@ -14,11 +14,15 @@ use python 3.10+ with numpy (e.g. `python3.10`).
 python3.10 animate.py            #block demo (default)
 python3.10 animate.py block      #1 block with traffic light + stop sign
 python3.10 animate.py circle     #leader slowdown jam on a circle
+python3.10 animate.py intersection_stop    #4-way all-way stop, first to arrive goes first
+python3.10 animate.py intersection_twoway  #E-W main road, N-S side road stops and waits for a gap
+python3.10 animate.py intersection_light   #N-S and E-W lights with opposite phases
 python3.10 animate.py all        #every demo, one after another
 python3.10 animate.py circle --no-grid   #skip the space-time grid
 ```
 
 each demo shows its animation, then the space-time grid (close the window to move on).
+the intersection demos skip the grid since cars spawn and leave; their roads, routes, and spawning live in `network.py`.
 
 ## Controls api (for multilane / campustown later)
 

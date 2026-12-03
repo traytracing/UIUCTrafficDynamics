@@ -94,7 +94,7 @@ class StopSign:
 
     def update_car(self, car, dt, gap_ahead, road_length):
         #advance this car's approach/stopped/cleared state on a loop.
-        if not self.applies_to_lane(getattr(car, "lane_id", None)):
+        if not self.applies_to_lane(getattr(car, "lane", None)):
             return
         key = self._key(car)
         gap = fwd_dist(car.x, self.x_stop, road_length)
@@ -122,7 +122,7 @@ class StopSign:
                 st["state"] = "cleared"
 
     def blocking_gap(self, t, car, road_length, lane_id=None):
-        if not self.applies_to_lane(lane_id if lane_id is not None else getattr(car, "lane_id", None)):
+        if not self.applies_to_lane(lane_id if lane_id is not None else getattr(car, "lane", None)):
             return None
         key = self._key(car)
         st = self._cars.get(key)
@@ -155,7 +155,7 @@ def real_leader_gap(i, xs, vs, cars, road_length):
 def effective_leader(i, cars, xs, vs, controls, t, road_length):
     #pick nearer of real leader and any blocking control stop-line.
     car = cars[i]
-    lane_id = getattr(car, "lane_id", None)
+    lane_id = getattr(car, "lane", None)
     best = real_leader_gap(i, xs, vs, cars, road_length)
 
     for ctrl in controls:
@@ -204,3 +204,149 @@ def step_with_controls(cars, xs, vs, dt, controls, t, road_length):
         car.x = xs_new[i]
         car.v = vs_new[i]
     return xs_new, vs_new
+
+
+#four-way intersection right-of-way. approaches are "N", "E", "S", "W" (where the car comes from);
+#a movement is (entry, exit, lane). cars need .route, .lane, .segment, .s, .v, .released, .stop_t.
+CW = ["N", "E", "S", "W"]
+OPPOSITE = {"N": "S", "S": "N", "E": "W", "W": "E"}
+STOP_ZONE = 1.5
+DECIDE_DIST = 40.0
+
+
+def turn_of(entry, exit_):
+    #straight, left, or right for a car entering from entry and leaving toward exit_.
+    if exit_ == OPPOSITE[entry]:
+        return "straight"
+    i = CW.index(entry)
+    return "right" if exit_ == CW[(i - 1) % 4] else "left"
+
+
+def movement(car):
+    return (car.route[0], car.route[1], car.lane)
+
+
+def conflicts(m1, m2):
+    #true if two movements can't be inside the box at the same time.
+    e1, x1, l1 = m1
+    e2, x2, l2 = m2
+    if e1 == e2:
+        #same approach: lefts only from the left lane and rights only from the right lane, so
+        #paths never cross; same lane just follows.
+        return False
+    if e1 == OPPOSITE[e2]:
+        return turn_of(e1, x1) == "left" or turn_of(e2, x2) == "left"
+    return True
+
+
+def box_free(car, active):
+    #box lock: no conflicting car is released and not yet out of the box.
+    m = movement(car)
+    return not any(o is not car and conflicts(m, movement(o)) for o in active)
+
+
+def front_cars(cars):
+    #nearest unreleased inbound car in each (approach, lane).
+    fronts = {}
+    for c in cars:
+        if c.segment != "in" or c.released:
+            continue
+        key = (c.route[0], c.lane)
+        if key not in fronts or c.s > fronts[key].s:
+            fronts[key] = c
+    return list(fronts.values())
+
+
+class _IntersectionController:
+    #shared release bookkeeping; subclasses decide who goes in _decide.
+
+    def __init__(self, hold=STOP_HOLD):
+        self.hold = float(hold)
+        self.release_log = []
+
+    def phase(self, t, entry):
+        return None
+
+    def stops(self, entry):
+        #approaches that get a stop sign marker in the animation.
+        return False
+
+    def update(self, t, dt, cars, road_length):
+        active = [c for c in cars if c.released and c.segment in ("in", "box")]
+        self._decide(t, cars, front_cars(cars), active, road_length)
+
+    def _release(self, car, t, active):
+        car.released = True
+        active.append(car)
+        self.release_log.append((t, car.uid, car.stop_t, car.route[0]))
+
+    def _mark_stopped(self, car, t, road_length):
+        if car.stop_t is None and road_length - car.s <= STOP_ZONE and car.v <= STOPPED_V:
+            car.stop_t = t
+
+    def _done_holding(self, car, t):
+        return car.stop_t is not None and t - car.stop_t >= self.hold
+
+
+class AllWayStop(_IntersectionController):
+    #every car stops; one queue in arrival order across all approaches.
+
+    def stops(self, entry):
+        return True
+
+    def _decide(self, t, cars, fronts, active, road_length):
+        for c in fronts:
+            self._mark_stopped(c, t, road_length)
+        queue = sorted((c for c in fronts if c.stop_t is not None), key=lambda c: c.stop_t)
+        if queue and self._done_holding(queue[0], t) and box_free(queue[0], active):
+            self._release(queue[0], t, active)
+
+
+class TwoWayStop(_IntersectionController):
+    #main road never stops; side road stops and waits for a gap in main-road traffic.
+
+    def __init__(self, main_axis="EW", hold=STOP_HOLD, gap_time=6.0):
+        super().__init__(hold)
+        self.main = set(main_axis)
+        self.gap_time = float(gap_time)
+
+    def stops(self, entry):
+        return entry not in self.main
+
+    def _main_coming(self, cars, road_length):
+        for c in cars:
+            if c.segment == "in" and c.route[0] in self.main:
+                if (road_length - c.s) / max(c.v, 0.1) < self.gap_time:
+                    return True
+        return False
+
+    def _decide(self, t, cars, fronts, active, road_length):
+        for c in fronts:
+            if c.route[0] in self.main and road_length - c.s <= DECIDE_DIST and box_free(c, active):
+                self._release(c, t, active)
+        for c in fronts:
+            if c.route[0] in self.main:
+                continue
+            self._mark_stopped(c, t, road_length)
+            if (self._done_holding(c, t) and box_free(c, active)
+                    and not self._main_coming(cars, road_length)):
+                self._release(c, t, active)
+
+
+class SignalController(_IntersectionController):
+    #north-south and east-west lights with opposite phases (east-west red covers ns green+yellow).
+
+    def __init__(self, green=20.0, yellow=3.0, offset=0.0):
+        super().__init__()
+        red = green + yellow
+        self.ns = TrafficLight(0.0, green, yellow, red, offset)
+        self.ew = TrafficLight(0.0, green, yellow, red, offset + green + yellow)
+
+    def phase(self, t, entry):
+        return (self.ns if entry in "NS" else self.ew).phase(t)
+
+    def _decide(self, t, cars, fronts, active, road_length):
+        for c in fronts:
+            if (self.phase(t, c.route[0]) == "green" and road_length - c.s <= DECIDE_DIST
+                    and box_free(c, active)):
+                self._release(c, t, active)

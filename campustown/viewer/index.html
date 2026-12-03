@@ -1,0 +1,720 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Campustown Traffic Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a technical report. Masthead with run metadata, experiment tabs, then figures and tables with numbered captions; hairline rules, no cards. Okabe–Ito colour-blind-safe palette. */
+:root{
+  --bg:#fcfcfb; --panel:#fcfcfb; --sunk:#f3f4f4; --ink:#16191d; --muted:#5f6670; --faint:#8a919a; --line:#dde0e4; --rule:#16191d;
+  --asphalt:#d9dcdf; --casing:#bfc4c9; --bldg:#eceef0; --park:#e4ece0; --plaza:#f1e6cf;
+  --win:#dcebf7; --accent:#16191d; --a:#16191d; --b:#0072b2; --less:#0072b2;
+  --fast:#009e73; --mid:#e69f00; --slow:#d55e00; --bus:#7b52ab; --ped:#16191d;
+  --sans:"IBM Plex Sans",-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --display:var(--sans); --body:var(--sans);
+}
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45}
+.wrap{max-width:1440px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:20px}
+
+/* masthead */
+.mast{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:end;border-bottom:2px solid var(--rule);padding-bottom:12px}
+@media (max-width:760px){.mast{grid-template-columns:1fr}}
+.kicker{font:500 .72rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font:600 1.65rem/1.15 var(--sans);margin:2px 0 0;letter-spacing:-.01em;text-wrap:balance}
+.abstract{grid-column:1/-1;margin:6px 0 0;max-width:92ch;color:var(--muted)}
+.abstract b{color:var(--ink);font-weight:600}
+.meta{display:grid;grid-template-columns:auto auto;gap:2px 14px;font:400 .76rem var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.meta span:nth-child(odd){color:var(--faint)}
+
+/* experiment tabs */
+nav{display:flex;gap:0;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{font:500 .9rem var(--sans);background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:8px 16px 9px 0;margin-right:18px;cursor:pointer;white-space:nowrap}
+nav button .n{font:500 .75rem var(--mono);color:var(--faint);margin-right:8px}
+nav button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--rule)}
+nav button:hover{color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+
+/* toolbar */
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 0;background:var(--bg)}
+.bar label{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.82rem}
+.bar label b{font:500 .8rem var(--mono);color:var(--ink);min-width:4.5ch;font-variant-numeric:tabular-nums}
+.bar input[type=range]{width:130px;accent-color:var(--ink)}
+.btn{font:500 .82rem var(--sans);border:1px solid var(--casing);background:var(--bg);color:var(--ink);padding:5px 12px;border-radius:2px;cursor:pointer}
+.btn:hover{background:var(--sunk)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--bg);min-width:72px}
+.clock{font:500 1.15rem var(--mono);font-variant-numeric:tabular-nums}
+.clock small{font-size:.7rem;color:var(--muted);margin-left:6px}
+select{font:500 .82rem var(--sans);padding:4px 6px;border-radius:2px;border:1px solid var(--casing);background:var(--bg);color:var(--ink)}
+.sep{width:1px;align-self:stretch;background:var(--line)}
+
+/* figure panels */
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media (max-width:860px){.panes{grid-template-columns:1fr}}
+.pane{display:flex;flex-direction:column;min-width:0}
+.pane-h{display:flex;align-items:center;gap:10px;padding:0 0 6px}
+.plabel{font:600 1rem var(--sans);width:1.6em;height:1.6em;display:inline-grid;place-items:center;border:1.5px solid currentColor}
+.pane select{border:0;border-bottom:1px solid var(--casing);border-radius:0;padding:3px 2px;font-weight:600;max-width:100%;min-width:0}
+.map{position:relative;aspect-ratio:1/1;max-width:100%;touch-action:none;cursor:grab;border:1px solid var(--line)}
+.map canvas{position:absolute;inset:0;width:100%;height:100%}
+.live{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);font:400 .78rem var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.live span{padding:6px 0;display:flex;flex-direction:column}
+.live b{color:var(--ink);font-weight:500;font-size:.95rem}
+.tag{display:inline-block;width:14px;height:2px;margin-right:6px;vertical-align:middle}
+
+.legend{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:.78rem;color:var(--muted);align-items:center}
+.sw{display:inline-block;width:18px;height:6px;vertical-align:middle;margin-right:6px}
+.caption{font-size:.84rem;color:var(--muted);max-width:95ch;margin:6px 0 0}
+.caption b{color:var(--ink);font-weight:600}
+
+/* sections */
+.grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px 32px}
+@media (max-width:980px){.grid2{grid-template-columns:1fr}}
+.card{min-width:0;border-top:1px solid var(--rule);padding-top:10px}
+.card h3{margin:0 0 10px;font:600 .9rem var(--sans)}
+.card h3 .num{font-weight:600;margin-right:6px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.84rem}
+thead th,table tr:first-child th{border-top:1.5px solid var(--rule);border-bottom:1px solid var(--rule)}
+td,th{padding:5px 6px;text-align:right;white-space:nowrap}
+tr:last-child td{border-bottom:1.5px solid var(--rule)}
+td{font-family:var(--mono);font-size:.8rem}
+td:first-child,th:first-child{text-align:left;font-family:var(--sans);font-size:.84rem;color:var(--ink);padding-left:0}
+th{font-weight:600}
+td.win{background:var(--win)}
+.good{color:var(--fast);font-weight:500}.bad{color:var(--slow);font-weight:500}
+.note{color:var(--muted);font-size:.84rem;max-width:95ch}
+.methods{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:8px 16px;font-size:.86rem;margin:0}
+.methods dt{font-weight:600}
+.methods dt small{display:block;font:400 .7rem var(--mono);color:var(--faint);text-transform:uppercase;letter-spacing:.06em}
+.methods dd{margin:0;color:var(--muted)}
+@media (max-width:560px){.methods{grid-template-columns:1fr}.methods dd{margin-bottom:6px}}
+.solo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media (max-width:860px){.solo{grid-template-columns:1fr}}
+.solo canvas{width:100%;display:block;border:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--rule);border-bottom:1px solid var(--line)}
+@media (max-width:560px){.stats,.live{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{padding:8px 0}
+.stat .k{font-size:.74rem;color:var(--muted)}
+.stat .v{font:500 1.1rem var(--mono);font-variant-numeric:tabular-nums}
+#loading{color:var(--muted);font-family:var(--mono)}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}
+@media (max-width:560px){.kpis{grid-template-columns:1fr}}
+.kpi h4{margin:0 0 4px;font:600 .84rem var(--sans)}
+.kpi .verdict{font-size:.78rem;margin-top:2px;color:var(--muted)}
+.kpi .verdict.sig{color:var(--ink);font-weight:600}
+.kpis svg,#c-streets svg{display:block;width:100%;height:auto;overflow:visible}
+#c-cam svg{display:block;width:100%;height:auto}
+.svgt{font:400 11px var(--mono);fill:var(--muted)}
+.camwrap{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:24px;align-items:start}
+@media (max-width:860px){.camwrap{grid-template-columns:1fr}}
+.camside{display:flex;flex-direction:column;gap:14px}
+.camstat{border-top:1px solid var(--rule);padding-top:6px}
+.camstat .k{font-size:.74rem;color:var(--muted)}
+.camstat .v{font:500 1.6rem var(--mono);font-variant-numeric:tabular-nums}
+.camstat .s{font-size:.74rem;color:var(--faint)}
+.physhead{border-top:2px solid var(--rule);padding-top:12px;margin-top:8px}
+.stc{width:100%;display:block;aspect-ratio:16/10;border:1px solid var(--line);min-width:0}
+.stwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;margin-top:6px;align-items:start}
+@media (max-width:860px){.stwrap{grid-template-columns:1fr}}
+.howto{display:flex;flex-direction:column;gap:10px;font-size:.82rem;color:var(--muted)}
+.howto .k{font:600 .72rem var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--ink)}
+.howto>div:not(.k):not(.shockstats){display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px;align-items:start}
+.howto b{color:var(--ink);font-weight:600}
+.howto p{margin:0;line-height:1.45}
+.howto .m{font:500 .9rem var(--mono);color:var(--ink)}
+.shockstats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;font:400 .84rem var(--mono);color:var(--ink);border-top:1px solid var(--rule);padding-top:8px}
+.shockstats span:nth-child(odd){color:var(--muted);font-family:var(--sans)}
+.fdc{width:100%;display:block;aspect-ratio:7/5}
+.stlab{display:flex;align-items:center;gap:10px;font-weight:600;font-size:.88rem}
+.eq .m{display:block;font:400 .82rem var(--mono);color:var(--ink);margin:2px 0 4px;white-space:normal}
+.svgv{font:500 11.5px var(--mono);fill:var(--ink)}
+.svgl{font:500 12px var(--sans);fill:var(--ink)}canvas{max-width:100%}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="mast">
+    <div>
+      <div class="kicker">Computational physics · Traffic flow</div>
+      <h1>Campustown Traffic Lab</h1>
+    </div>
+    <div class="meta" aria-label="Run metadata">
+      <span>Model</span><span>Team IDM + MOBIL, Δt = 0.1 s</span>
+      <span>Network</span><span>230 nodes · 600 links · 28 signals</span>
+      <span>Demand</span><span>9.8k veh/h, fitted to 914 counts</span>
+      <span>Period</span><span>Thu PM peak, 16:20–17:30</span>
+    </div>
+    <p class="abstract"><b>Question:</b> what happens to traffic if Green St between Wright and First becomes pedestrian-only? Microscopic simulation of Champaign's Campustown, calibrated to CCRPC and IDOT counts, with MTD buses on their scheduled trips.</p>
+  </header>
+
+  <!-- ===================== CAMPUSTOWN ===================== -->
+  <section id="view-campustown" style="display:flex;flex-direction:column;gap:16px">
+    <div class="bar">
+      <button class="btn primary" id="c-play">Pause</button>
+      <span class="clock" id="c-clock">16:40:00</span>
+      <input type="range" id="c-time" min="0" max="1799" step="0.1" value="0" style="flex:1;min-width:160px;accent-color:var(--ink)" aria-label="Time">
+      <span class="sep"></span>
+      <label>Rate <select id="c-speed"><option value="1">1×</option><option value="4">4×</option><option value="10" selected>10×</option><option value="30">30×</option></select></label>
+      <label>Road layer <select id="c-overlay"><option value="none">None</option><option value="speed">Mean speed (1 min)</option><option value="delta">Δ flow, B − A (veh/h)</option></select></label>
+      <label><input type="checkbox" id="c-peds" checked> Pedestrians</label>
+      <button class="btn" id="c-fit">Reset view</button>
+    </div>
+    <div class="panes">
+      <div class="pane" id="pane-0">
+        <div class="pane-h"><span class="plabel">A</span><select id="scen-0" aria-label="Scenario A"></select><span class="legend" id="lg-0"></span></div>
+        <div class="map" id="map-0"><canvas></canvas><canvas></canvas></div>
+        <div class="live" id="live-0"></div>
+      </div>
+      <div class="pane" id="pane-1">
+        <div class="pane-h"><span class="plabel" style="color:var(--b)">B</span><select id="scen-1" aria-label="Scenario B"></select><span class="legend" id="lg-1"></span></div>
+        <div class="map" id="map-1"><canvas></canvas><canvas></canvas></div>
+        <div class="live" id="live-1"></div>
+      </div>
+    </div>
+    <div>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--fast)"></span>v ≥ 25 km/h</span>
+        <span><span class="sw" style="background:var(--mid)"></span>10–25 km/h</span>
+        <span><span class="sw" style="background:var(--slow)"></span>&lt; 10 km/h</span>
+        <span><span class="sw" style="background:var(--bus)"></span>MTD bus</span>
+        <span><span class="sw" style="background:var(--plaza)"></span>Closed to cars</span>
+        <span id="loading">Loading simulation data…</span>
+      </div>
+      <p class="caption"><b>Figure 1.</b> Seed 0 of each scenario, replayed from 16:40 to 17:10. That window includes the 16:50 class change. Drag to pan; scroll or pinch to zoom. Both panels share the same view.</p>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h3><span class="num">Table 1.</span>Scenario comparison, 16:30–17:30</h3>
+        <div style="overflow-x:auto"><table id="c-table"></table></div>
+        <p class="caption">Mean ± 95% confidence interval over 5 seeds. The light-blue cell marks the better scenario in each row; pedestrian crossings has no better direction, so it isn't marked. The Δ column is colored only when the intervals don't overlap; otherwise it's marked n.s. (not significant), so a highlighted cell may still be within run-to-run noise.</p>
+      </div>
+      <div class="card">
+        <h3><span class="num">Figure 2.</span>Where the traffic goes</h3>
+        <div id="c-streets"></div>
+        <p class="caption">Change in two-way traffic on a typical block of each street (cars per hour, B minus A), 16:30–17:30. The streets with the largest changes are shown.</p>
+      </div>
+    </div>
+    <div class="card">
+      <h3><span class="num">Figure 3.</span>Checking the pedestrian assumption with a campus webcam</h3>
+      <div class="camwrap">
+        <div id="c-cam" style="min-width:0"></div>
+        <div class="camside">
+          <div class="camstat"><div class="k">Measured surge</div><div class="v" id="cam-meas">–</div><div class="s">activity in passing periods ÷ mid-class</div></div>
+          <div class="camstat"><div class="k">Assumed in model</div><div class="v">2.4×</div><div class="s">pedestrian multiplier at the class change</div></div>
+          <p class="note" id="cam-verdict"></p>
+        </div>
+      </div>
+      <p class="caption">People detected per frame by YOLOv8 on the university's Quad Cam, averaged in 5-minute bins, Tue 1 Dec 2026, 7 AM–5 PM (<span id="cam-frames"></span> frames; only counts were kept). Orange bands are the 10-minute passing periods between Tuesday/Thursday classes. It measures people on the Quad footpaths, not Green St crosswalks, so it checks how strongly activity surges at a class change, not absolute crosswalk volumes. The Alma Mater cam at Wright &amp; Green was also analyzed, but it frames the statue rather than the crosswalks, so it isn't shown.</p>
+    </div>
+    <div class="physhead">
+      <div class="kicker">Underlying physics</div>
+    </div>
+    <div class="card">
+      <h3 style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><span><span class="num">Figure 4.</span>A shock wave at a red light</span>
+        <select id="c-appr" aria-label="Traffic light"></select>
+        <select id="c-win" aria-label="Time window"><option value="0">16:40–16:46</option><option value="600" selected>16:50–16:56</option><option value="1200">17:00–17:06</option></select></h3>
+      <div class="stwrap">
+        <div style="min-width:0">
+          <canvas id="st-0" class="stc" aria-label="Cars approaching a traffic light over time"></canvas>
+        </div>
+        <div class="howto">
+          <div class="k">What you're seeing</div>
+          <p>Each line is one car driving toward the traffic light at the top. Up is forward, so a rising line is a moving car and a flat line is a stopped one.</p>
+          <p>When the light turns red, the first car stops at the line. Every car that arrives after it stops a few metres further back. The <b>black dots</b> mark where each car stopped, and the <b>dashed line</b> through them is the back of the queue.</p>
+          <p>That back edge moves <b>backwards</b>, against the traffic. It's a <b>shock wave</b>: the same physics as a pressure front in a gas, because cars, like molecules, are conserved.</p>
+          <div class="k" style="margin-top:4px">Theory vs simulation</div>
+          <p class="m">w = q<sub>arrive</sub> / (ρ<sub>jam</sub> − ρ<sub>arrive</sub>)</p>
+          <p>Conservation of cars (the LWR model) predicts the wave speed w from how many cars arrive per second (q) and how tightly they're packed when moving (ρ<sub>arrive</sub>) and when stopped (ρ<sub>jam</sub>).</p>
+          <div class="shockstats" id="shock-stats"></div>
+        </div>
+      </div>
+      <p class="caption">Scenario A, one approach to one signal. The colored bar along the top edge is the light: green, yellow, red. Shock speeds are fitted only to queues attached to the light; the prediction uses those same cars, so this is a consistency check rather than an independent one. They cover every red phase in the 30-minute replay; the prediction uses the arrival flow and speed of those same cars, timed as they cross a line 40 m upstream of the longest queue, and ρ<sub>jam</sub> = 1/(s₀ + ℓ) ≈ 153 cars/km from the car-following parameters.</p>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h3><span class="num">Methods.</span>Data and assumptions</h3>
+        <dl class="methods">
+          <dt>Network<small>measured</small></dt><dd>OpenStreetMap: geometry, lanes, speed limits, 28 signals, stop signs and 488 crosswalks.</dd>
+          <dt>Car demand<small>measured · fitted</small></dt><dd>PM peak-hour turning counts at 49 intersections (CCRPC/CUUATS, 2011–17) and daily counts on 242 street segments (IDOT 2016–25, CCRPC 2006–16). Daily counts become peak-hour flows with K = 0.095. Pre-2020 counts are scaled by 0.79, the decline measured on 203 matching links. The trip table (45 boundary × 24 interior zones) is fitted by regularized non-negative least squares: about 9,800 trips per hour.</dd>
+          <dt>Transit<small>measured</small></dt><dd>MTD GTFS for Thu 12 Nov 2026: 140 trips in the window. Routes 5 and 17 use Green St between Wright and First.</dd>
+          <dt>Pedestrians<small>assumed</small></dt><dd>No public counts exist. Crosswalk rates come from an activity field: about 40 per hour on quiet blocks, up to about 1,300 per hour at Green &amp; Wright and Green &amp; Sixth, rising ×2.4 at the class change. <b>Webcam check:</b> YOLOv8 counts on the university's Quad Cam (Tue 1 Dec 2026, 7 AM–5 PM, about 11,700 frames) show passing-period activity at 2.5× the mid-class level. That's consistent with the assumed surge but noisy (0.7× to 15× per class change), and it measures Quad footpaths, not Green St crosswalks. Drivers yield to people crossing; after waiting about 8 s they nose in and walkers let them pass.</dd>
+          <dt>Behavior<small>model</small></dt><dd>Runs on the team model (UIUCTrafficDynamics): its IDM car-following, semi-implicit Euler integrator (Δt = 0.1 s), MOBIL lane changing on multi-lane streets, and TrafficLight and stop-sign rules, with driver-to-driver variation. The network layer adds Webster signal timing, left turns that yield to oncoming traffic and clear on yellow, and right-on-red. Drivers re-route every 60 s based on the link travel times they experience.</dd>
+          <dt>Validation<small>check</small></dt><dd id="c-valtext">Simulated turning flows compared with the observed counts.</dd>
+        </dl>
+      </div>
+      <div class="card">
+        <h3><span class="num">Model.</span>Governing equations</h3>
+          <dl class="methods eq">
+            <dt>Car following<small>IDM</small></dt><dd><span class="m">dv/dt = a [ 1 − (v/v₀)⁴ − (s*/s)² ]</span><span class="m">s* = s₀ + vT + vΔv / 2√(ab)</span>Each driver accelerates toward the desired speed v₀ and brakes to keep the desired gap s* to the car ahead. s is the actual gap and Δv the closing speed. Here a ≈ 1.4 m/s², b = 2 m/s², s₀ = 2 m, T ≈ 1.2 s, varying per driver.</dd>
+            <dt>Integration<small>numerics</small></dt><dd><span class="m">x ← x + vΔt + ½aΔt²,  v ← max(0, v + aΔt),  Δt = 0.5 s</span>The ballistic update is exact for constant acceleration over a step, and cars never roll backwards.</dd>
+            <dt>Equilibrium<small>macroscopic</small></dt><dd><span class="m">s<sub>e</sub>(v) = (s₀ + vT) / √(1 − (v/v₀)⁴),  ρ = 1/(s<sub>e</sub> + ℓ),  q = ρv</span>Setting dv/dt = 0 with Δv = 0 gives the steady-state relation between how closely cars follow and how fast they go, where ℓ is the car length.</dd>
+            <dt>Shock waves<small>LWR</small></dt><dd><span class="m">∂ρ/∂t + ∂q/∂x = 0  ⇒  w = (q₂ − q₁) / (ρ₂ − ρ₁)</span>Conservation of cars makes the back of a queue travel at speed w: the dashed queue edges in Figure 4.</dd>
+            <dt>Randomness<small>stochastic</small></dt><dd>Trip starts, pedestrian arrivals and bus boardings are Poisson processes. Five independent runs per scenario give the confidence intervals.</dd>
+          </dl>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+let C = {};
+function readColors(){ for (const k of ["bg","panel","ink","muted","line","asphalt","casing","bldg","park","plaza","accent","a","b","fast","mid","slow","bus","ped","less"]) C[k]=css("--"+k); }
+readColors();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{readColors();Camp.dirty=true;});
+new MutationObserver(()=>{readColors();Camp.dirty=true;}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+function speedColor(v){ return v < 2.78 ? C.slow : v < 6.94 ? C.mid : C.fast; }
+function randn(){ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function fitCanvas(cv){ const r=cv.getBoundingClientRect(), d=devicePixelRatio||1; const w=Math.max(1,Math.round(r.width*d)), h=Math.max(1,Math.round(r.height*d)); if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;} return d; }
+
+// ---------------- IDM (shared by ring + signal street)
+function idm(v, gap, dv, p){
+  const ss = p.s0 + Math.max(0, v*p.T + v*dv/(2*Math.sqrt(p.a*p.b)));
+  const z = v/p.v0;
+  const free = z<=1 ? p.a*(1-z**4) : -p.b*(1-Math.pow(1/z, p.a*4/p.b));
+  return Math.max(free - p.a*(ss/Math.max(gap,0.05))**2, -9);
+}
+
+function showErr(e){ const el=$("loading"); if(el){ el.hidden=false; el.textContent="Error: "+(e&&e.message||e); } console.error(e); }
+addEventListener("error",ev=>showErr(ev.error||ev.message));
+addEventListener("unhandledrejection",ev=>showErr(ev.reason));
+// ======================= CAMPUSTOWN (playback)
+let active="campustown";
+const SCEN = {baseline:"Baseline (today)", pedmall:"Pedestrian mall: Green St closed Wright–First", transit:"Transit mall: buses only on Green St"};
+const Camp = {
+  started:false, net:null, data:{}, t:0, playing:true, cam:null, dirty:true, lastMinute:-1,
+  sel:["baseline","pedmall"],
+  async init(){
+    if(this.started) return; this.started=true;
+    for(const k of [0,1]){ const s=$("scen-"+k); for(const [v,lab] of Object.entries(SCEN)){ const o=document.createElement("option"); o.value=v; o.textContent=lab; s.appendChild(o);} s.value=this.sel[k];
+      s.addEventListener("change",async()=>{ this.sel[k]=s.value; await this.load(s.value); this.dirty=true; this.table(); this.chart(); this.valChart(); }); }
+    try{
+      this.net = await (await fetch("data/net.json")).json();
+      try{ this.stats = await (await fetch("data/stats.json")).json(); }catch(e){ this.stats=null; }
+      try{ this.webcam = await (await fetch("data/webcam.json")).json(); }catch(e){ this.webcam=null; }
+      this.prepNet();
+      await Promise.all(Object.keys(SCEN).map(s=>this.load(s)));
+      $("loading").hidden=true;
+    }catch(e){ $("loading").textContent="Could not load simulation data: "+e.message; return; }
+    this.fit(); this.bindInput(); this.table(); this.chart(); this.valChart();
+    $("c-time").max = this.data.baseline.meta.n_frames-1.01;
+  },
+  async load(s){
+    if(this.data[s]) return;
+    const meta = await (await fetch(`data/${s}.json`)).json();
+    const b64 = (await (await fetch(`data/${s}.b64.txt`)).text()).replace(/\s+/g,"");
+    const bin = atob(b64); const raw=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) raw[i]=bin.charCodeAt(i);
+    let buf = raw.buffer;
+    const b8=new Uint8Array(buf,0,2);
+    if(b8[0]===0x1f && b8[1]===0x8b){ buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); }
+    const u16=new Uint16Array(buf); const n=meta.starts.length; const off=new Int32Array(n+1);
+    for(let i=0;i<n;i++) off[i+1]=off[i]+meta.counts[i];
+    // per-frame index of vehicles (bucketed by 60-frame blocks for speed)
+    const blocks=[]; const nb=Math.ceil(meta.n_frames/60);
+    for(let k=0;k<nb;k++) blocks.push([]);
+    for(let i=0;i<n;i++){ const a=Math.floor(meta.starts[i]/60), b=Math.floor((meta.starts[i]+meta.counts[i]-1)/60); for(let k=a;k<=b&&k<nb;k++) blocks[k].push(i); }
+    // walkers for the plaza / sidewalks (illustrative)
+    this.data[s]={meta,u16,off,blocks};
+  },
+  prepNet(){
+    const L=this.net.links; this.laneLink=[]; this.laneK=[];
+    L.forEach((l,i)=>{ const xs=l.pts.map(p=>p[0]), ys=l.pts.map(p=>p[1]); const cum=[0];
+      for(let k=1;k<xs.length;k++) cum.push(cum[k-1]+Math.hypot(xs[k]-xs[k-1],ys[k]-ys[k-1]));
+      l.xs=xs; l.ys=ys; l.cum=cum; l.len=cum[cum.length-1];
+      for(let k=0;k<l.lanes;k++){ this.laneLink.push(i); this.laneK.push(k);} });
+    // green St centreline for walkers
+    const g=L.filter(l=>l.green && l.xs[0]<l.xs[l.xs.length-1]).sort((a,b)=>a.xs[0]-b.xs[0]);
+    this.greenLinks=g; this.greenLen=g.reduce((s,l)=>s+l.len,0);
+    const rnd=mulberry(7); this.walkers=[];
+    for(let i=0;i<420;i++) this.walkers.push({s:rnd()*this.greenLen, v:(0.9+rnd()*0.7)*(rnd()<0.5?1:-1), lat:rnd(), side:rnd()<0.5?-1:1, ph:rnd()});
+    // signal stop-line markers
+    this.sigMarks={};
+  },
+  pointAt(l,s){ const c=l.cum; s=Math.max(0,Math.min(s,l.len)); let lo=0,hi=c.length-1; while(hi-lo>1){const m=(lo+hi)>>1; if(c[m]<=s) lo=m; else hi=m;}
+    const seg=c[hi]-c[lo]||1, t=(s-c[lo])/seg; const dx=(l.xs[hi]-l.xs[lo])/seg, dy=(l.ys[hi]-l.ys[lo])/seg;
+    return [l.xs[lo]+t*(l.xs[hi]-l.xs[lo]), l.ys[lo]+t*(l.ys[hi]-l.ys[lo]), dx, dy]; },
+  laneOffset(l,k){ return l.twoway ? (l.lanes-1-k)*3.2+1.7 : ((l.lanes-1)/2-k)*3.2; },
+  fit(){ const r=$("map-0").getBoundingClientRect(); if(r.width<50){ this.cam=null; return; }
+    // frame the whole simulated network (all link geometry) with a small margin
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    for(const l of this.net.links) for(let j=0;j<l.xs.length;j++){ const x=l.xs[j], y=l.ys[j]; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+    const pad=0.96; this.cam={x:(x0+x1)/2, y:(y0+y1)/2, s: pad*Math.min(r.width/(x1-x0), r.height/(y1-y0))}; this.dirty=true; },
+  w2s(x,y,W,H,d){ const c=this.cam; return [ (x-c.x)*c.s*d + W/2, -(y-c.y)*c.s*d + H/2 ]; },
+  bindInput(){
+    const self=this; let drag=null; const pts=new Map();
+    for(const k of [0,1]){ const m=$("map-"+k);
+      m.addEventListener("pointerdown",e=>{ m.setPointerCapture(e.pointerId); pts.set(e.pointerId,[e.clientX,e.clientY]); drag={x:e.clientX,y:e.clientY,cx:self.cam.x,cy:self.cam.y}; m.style.cursor="grabbing"; });
+      m.addEventListener("pointermove",e=>{ if(!pts.has(e.pointerId)) return;
+        if(pts.size===2){ const [a,b]=[...pts.values()]; const d0=Math.hypot(a[0]-b[0],a[1]-b[1]); pts.set(e.pointerId,[e.clientX,e.clientY]); const [a2,b2]=[...pts.values()]; const d1=Math.hypot(a2[0]-b2[0],a2[1]-b2[1]); if(d0>0){ self.cam.s*=d1/d0; self.dirty=true;} return; }
+        pts.set(e.pointerId,[e.clientX,e.clientY]);
+        if(drag){ self.cam.x=drag.cx-(e.clientX-drag.x)/self.cam.s; self.cam.y=drag.cy+(e.clientY-drag.y)/self.cam.s; self.dirty=true; } });
+      const up=e=>{ pts.delete(e.pointerId); drag=null; m.style.cursor="grab"; };
+      m.addEventListener("pointerup",up); m.addEventListener("pointercancel",up);
+      m.addEventListener("wheel",e=>{ e.preventDefault(); const r=m.getBoundingClientRect(); const f=Math.exp(-e.deltaY*0.0015);
+        const mx=(e.clientX-r.left-r.width/2)/self.cam.s, my=-(e.clientY-r.top-r.height/2)/self.cam.s;
+        self.cam.x+=mx*(1-1/f); self.cam.y+=my*(1-1/f); self.cam.s=Math.min(Math.max(self.cam.s*f,0.15),25); self.dirty=true; },{passive:false}); }
+    $("c-play").onclick=()=>{ this.playing=!this.playing; $("c-play").textContent=this.playing?"Pause":"Play"; };
+    $("c-time").addEventListener("input",()=>{ this.t=+$("c-time").value; });
+    $("c-fit").onclick=()=>this.fit();
+    $("c-overlay").onchange=()=>{this.dirty=true;};
+    $("c-appr").onchange=()=>this.spaceTime(0); $("c-win").onchange=()=>this.spaceTime(0);
+    let rt; addEventListener("resize",()=>{ clearTimeout(rt); rt=setTimeout(()=>{ this.physics(); this.camFig(); },200); });
+    addEventListener("resize",()=>{this.dirty=true;});
+  },
+  drawStatic(k){
+    const m=$("map-"+k), cv=m.children[0], d=fitCanvas(cv), g=cv.getContext("2d"), W=cv.width, H=cv.height;
+    const scen=this.sel[k]; const s=this.cam.s*d;
+    g.fillStyle=C.bg; g.fillRect(0,0,W,H);
+    const poly=(pts,fill,stroke,lw)=>{ g.beginPath(); pts.forEach((p,i)=>{const [x,y]=this.w2s(p[0],p[1],W,H,d); i?g.lineTo(x,y):g.moveTo(x,y);}); if(fill){g.fillStyle=fill; g.fill();} if(stroke){g.strokeStyle=stroke; g.lineWidth=lw; g.stroke();} };
+    for(const p of this.net.bg.green) poly(p,C.park);
+    for(const p of this.net.bg.buildings) poly(p,C.bldg);
+    if(s>0.9) for(const p of this.net.bg.foot) poly(p,null,C.line,Math.max(1,0.8*s));
+    g.lineCap="round"; g.lineJoin="round";
+    const drawn=new Set(); const roads=[];
+    this.net.links.forEach((l,i)=>{ const key=Math.min(l.from,l.to)+"-"+Math.max(l.from,l.to)+"-"+Math.round(l.len); if(drawn.has(key)) return; drawn.add(key);
+      const width=(l.twoway?2:1)*l.lanes*3.3; roads.push([l,width]); });
+    const closed = scen!=="baseline";
+    for(const pass of [0,1]) for(const [l,w] of roads){ const isMall=closed&&l.green;
+      g.strokeStyle= pass===0 ? (isMall? C.accent : C.casing) : (isMall? C.plaza : C.asphalt);
+      g.lineWidth=Math.max(pass?1.5:2.5,(w+(pass?0:2.2))*s); poly(l.pts,null,g.strokeStyle,g.lineWidth); }
+    if(closed){ g.fillStyle=C.ink; g.font=`700 ${Math.max(10, 11*d)}px "IBM Plex Sans", sans-serif`; const [x,y]=this.w2s(15,100,W,H,d); g.textAlign="center";
+      g.fillText(scen==="pedmall"?"Green St · pedestrian only":"Green St · buses only", x, y-14*s); }
+  },
+  frameVehicles(k, tf, g, W, H, d){
+    const D=this.data[this.sel[k]]; if(!D) return {n:0};
+    const {meta,u16,off,blocks}=D; const f=Math.floor(tf), a=tf-f; const blk=blocks[Math.floor(f/60)]||[];
+    const s=this.cam.s*d; const L=this.net.links; const buckets={[C.slow]:[],[C.mid]:[],[C.fast]:[],[C.bus]:[]};
+    let n=0, vs=0, stopped=0, buses=0;
+    for(const i of blk){ const st=meta.starts[i]; if(f<st||f>=st+meta.counts[i]) continue;
+      const kk=f-st, base=(off[i]+kk)*2; const l0=u16[base], p0=u16[base+1]/10;
+      let lane=l0, pos=p0, v=0;
+      if(kk+1<meta.counts[i]){ const l1=u16[base+2], p1=u16[base+3]/10;
+        if(l1===l0){ v=p1-p0; pos=p0+a*v; }
+        else { const Lk=L[this.laneLink[l0]].len; const rem=Math.max(0,Lk-p0); v=rem+p1; const dd=a*v; if(dd<rem){pos=p0+dd;} else {lane=l1; pos=dd-rem;} } }
+      const l=L[this.laneLink[lane]]; const [x,y,dx,dy]=this.pointAt(l,pos); const off_=this.laneOffset(l,this.laneK[lane]);
+      const cx=x+dy*off_, cy=y-dx*off_; const bus=meta.typ[i]===1; const len=bus?12:4.6, wid=bus?2.6:1.9;
+      n++; vs+=v; if(v<0.5) stopped++; if(bus) buses++;
+      const col= bus?C.bus:speedColor(v); buckets[col].push(cx,cy,dx,dy,len,wid);
+    }
+    for(const [col,arr] of Object.entries(buckets)){ if(!arr.length) continue; g.fillStyle=col; g.beginPath();
+      const minpx=1.6*d;
+      for(let j=0;j<arr.length;j+=6){ const [cx,cy,dx,dy,len,wid]=arr.slice(j,j+6);
+        const hl=Math.max(len*s,minpx*1.6)/2/s, hw=Math.max(wid*s,minpx)/2/s;
+        const xs=[cx-dx*hl*2+dy*hw, cx+dy*hw, cx-dy*hw, cx-dx*hl*2-dy*hw];
+        const ys=[cy-dy*hl*2-dx*hw, cy-dx*hw, cy+dx*hw, cy-dy*hl*2+dx*hw];
+        for(let q=0;q<4;q++){ const [X,Y]=this.w2s(xs[q],ys[q],W,H,d); q?g.lineTo(X,Y):g.moveTo(X,Y);} g.closePath(); }
+      g.fill(); }
+    return {n, vmean: n? vs/n:0, stopped, buses};
+  },
+  drawSignals(k,T,g,W,H,d){
+    const D=this.data[this.sel[k]]; if(!D) return; const sigs=D.meta.signals; const L=this.net.links; const s=this.cam.s*d; if(s<0.5) return;
+    for(const [nid,p] of Object.entries(sigs)){ const tau=((T+p.offset)%p.cycle+p.cycle)%p.cycle; let t0=0;
+      p.phases.forEach((ph,j)=>{ const gr=p.green[j]; const st= tau>=t0&&tau<t0+gr?"G": tau>=t0+gr&&tau<t0+gr+p.yellow?"Y":"R"; t0+=gr+p.yellow+p.allred;
+        for(const li of ph){ const l=L[li]; if(!l) continue; const [x,y,dx,dy]=this.pointAt(l,l.len-12); const o=this.laneOffset(l,0)+2.2;
+          const [X,Y]=this.w2s(x+dy*o,y-dx*o,W,H,d); g.fillStyle= st==="G"?C.fast:st==="Y"?C.mid:C.slow; g.beginPath(); g.arc(X,Y,Math.max(2*d,1.4*s),0,2*Math.PI); g.fill(); } }); }
+  },
+  drawPeds(k,t,g,W,H,d){
+    const D=this.data[this.sel[k]]; if(!D) return 0; const s=this.cam.s*d; const cws=this.net.crosswalks; let n=0;
+    g.fillStyle=C.ped; const r=Math.max(1.1*d,0.45*s);
+    if(s>0.35) for(const e of D.meta.ped){ if(t<e[1]||t>e[2]) continue; const c=cws[e[0]]; const prog=(t-e[1])/Math.max(e[2]-e[1],1); const m=Math.min(e[3],16);
+      const px=-c.dy, py=c.dx;
+      for(let j=0;j<m;j++){ const dir=j%2?1:-1; const across=dir*(-c.w/2+c.w*Math.min(1,prog*(0.85+0.3*((j*37)%10)/10))); const along=((j*53)%7-3)*0.45;
+        const [X,Y]=this.w2s(c.x+px*across+c.dx*along, c.y+py*across+c.dy*along,W,H,d); g.beginPath(); g.arc(X,Y,r,0,2*Math.PI); g.fill(); n++; } }
+    // walkers along Green St (illustrative): on the street in the mall, on sidewalks otherwise
+    const mall=this.sel[k]!=="baseline"; const T=1200+600+t; const prof=0.7+2.3*Math.exp(-((T-2100)**2)/(2*260**2));
+    const show=Math.round(this.walkers.length*Math.min(1,prof/3)*(mall?1:0.55));
+    for(let j=0;j<show;j++){ const w=this.walkers[j]; let sAll=((w.s+w.v*t)%this.greenLen+this.greenLen)%this.greenLen;
+      let li=0; while(li<this.greenLinks.length-1 && sAll>this.greenLinks[li].len){ sAll-=this.greenLinks[li].len; li++; }
+      const l=this.greenLinks[li]; const [x,y,dx,dy]=this.pointAt(l,sAll);
+      const lat= mall ? (w.lat-0.5)*11 : w.side*(6.8+w.lat*1.6);
+      const [X,Y]=this.w2s(x+dy*lat,y-dx*lat,W,H,d); g.beginPath(); g.arc(X,Y,r,0,2*Math.PI); g.fill(); }
+    return n+show;
+  },
+  drawRoadSpeed(k,T,g,W,H,d){
+    const D=this.data[this.sel[k]]; const row=D.meta.link_speed[Math.max(0,Math.min(D.meta.link_speed.length-1,Math.floor((T-600)/60)))]; if(!row) return;
+    const s=this.cam.s*d; g.lineCap="round";
+    this.net.links.forEach((l,i)=>{ const v=row[i]; if(v===null||v===undefined) return; const o=this.laneOffset(l,0)-l.lanes*1.6+1.6;
+      g.strokeStyle=speedColor(v); g.globalAlpha=0.85; g.lineWidth=Math.max(2*d,2.6*s*l.lanes); g.beginPath();
+      l.xs.forEach((x,j)=>{ const [px,py,dx,dy]=this.pointAt(l,l.cum[j]); const [X,Y]=this.w2s(px+dy*o,py-dx*o,W,H,d); j?g.lineTo(X,Y):g.moveTo(X,Y); }); g.stroke(); });
+    g.globalAlpha=1;
+  },
+  render(dtReal){
+    if(!this.net || !this.data.baseline) return;
+    if(!this.cam){ this.fit(); if(!this.cam) return; }
+    const nF=this.data.baseline.meta.n_frames;
+    if(this.playing){ this.t+=dtReal*(+$("c-speed").value); if(this.t>=nF-1.01) this.t=0; $("c-time").value=this.t; }
+    const T=this.data.baseline.meta.rec_start+this.t;
+    const clock=this.data.baseline.meta.t0_clock+this.t; const hh=Math.floor(clock/3600), mm=Math.floor(clock%3600/60), ss=Math.floor(clock%60);
+    $("c-clock").textContent=`${hh}:${String(mm).padStart(2,"0")}:${String(ss).padStart(2,"0")}`;
+    if(this.dirty){ this.drawStatic(0); this.drawStatic(1); this.dirty=false; }
+    for(const k of [0,1]){ const cv=$("map-"+k).children[1]; const d=fitCanvas(cv); const g=cv.getContext("2d"); const W=cv.width,H=cv.height;
+      g.clearRect(0,0,W,H);
+      const ov=$("c-overlay").value;
+      if(ov==="speed") this.drawRoadSpeed(k,T,g,W,H,d);
+      else if(ov==="delta" && k===1) this.drawDelta(g,W,H,d);
+      this.drawSignals(k,T,g,W,H,d);
+      const st=this.frameVehicles(k,this.t,g,W,H,d);
+      let np=0; if($("c-peds").checked) np=this.drawPeds(k,this.t,g,W,H,d);
+      $("live-"+k).innerHTML=`<span>vehicles<b>${st.n}</b></span><span>mean speed<b>${(st.vmean*3.6).toFixed(1)} km/h</b></span><span>stopped<b>${st.n?Math.round(st.stopped/st.n*100):0}%</b></span><span>buses<b>${st.buses}</b></span>`;
+    }
+    this.chartHead(T);
+  },
+  table(){
+    const S=this.stats?.stats; const A=S?.[this.sel[0]], B=S?.[this.sel[1]]; if(!A||!B) return;
+    const rows=[["Completed car trips","trips_completed",0,1],["Mean travel time","mean_travel_time_s",0,-1," s"],["Median travel time","median_travel_time_s",0,-1," s"],["95th pct travel time","p95_travel_time_s",0,-1," s"],
+      ["Vehicle-hours","vehicle_hours",0,-1],["Average speed","avg_speed_kmh",1,1," km/h"],["Trips not finished","trips_unfinished",0,-1],["Bus time in area","bus_mean_time_s",0,-1," s"],
+      ["Ped. crossings at car conflicts","ped_crossings",0,0],["Ped. mean wait","ped_mean_wait_s",1,-1," s"]];
+    const fmt=(x,dp)=>(+x).toLocaleString(undefined,{maximumFractionDigits:dp,minimumFractionDigits:dp});
+    let h=`<tr><th>Metric</th><th>A · ${SCEN[this.sel[0]].split(":")[0]}</th><th style="color:var(--b)">B · ${SCEN[this.sel[1]].split(":")[0]}</th><th>Δ (B − A)</th></tr>`;
+    for(const [lab,key,dp,good,unit=""] of rows){ const a=A[key], b=B[key]; if(!a||!b) continue; const ch=a.mean? (b.mean-a.mean)/a.mean*100:0;
+      const sig=Math.abs(b.mean-a.mean) > a.ci95+b.ci95;
+      const cls= !sig||good===0 ? "" : ((b.mean-a.mean)*good>0?"good":"bad");
+      const diff=(b.mean-a.mean)*good; const wa= good!==0 && diff<0 ? ' class="win"' : '', wb= good!==0 && diff>0 ? ' class="win"' : '';
+      h+=`<tr><td>${lab}</td><td${wa}>${fmt(a.mean,dp)}<span style="color:var(--muted)"> ±${fmt(a.ci95,dp)}</span>${unit}</td><td${wb}>${fmt(b.mean,dp)}<span style="color:var(--muted)"> ±${fmt(b.ci95,dp)}</span>${unit}</td><td class="${cls}">${ch>0?"+":""}${ch.toFixed(1)}%${sig?"":` <span style="color:var(--muted)">n.s.</span>`}</td></tr>`; }
+    $("c-table").innerHTML=h;
+  },
+  drawDelta(g,W,H,d){
+    const S=this.stats?.stats; if(!S) return; const a=S[this.sel[0]].link_flow, b=S[this.sel[1]].link_flow; const s=this.cam.s*d;
+    g.lineCap="round";
+    this.net.links.forEach((l,i)=>{ const dq=b[i]-a[i]; if(Math.abs(dq)<25) return; const o=this.laneOffset(l,0)-l.lanes*1.6+1.6;
+      g.strokeStyle= dq>0? C.slow : C.less; g.globalAlpha=Math.min(0.95,0.35+Math.abs(dq)/300);
+      g.lineWidth=Math.max(2*d, Math.min(14, 2+Math.abs(dq)/40)*s); g.beginPath();
+      l.xs.forEach((x,j)=>{ const [px,py,dx,dy]=this.pointAt(l,l.cum[j]); const [X,Y]=this.w2s(px+dy*o,py-dx*o,W,H,d); j?g.lineTo(X,Y):g.moveTo(X,Y); }); g.stroke(); });
+    g.globalAlpha=1;
+    g.fillStyle=C.ink; g.font=`600 ${12*d}px "IBM Plex Sans", sans-serif`; g.textAlign="left";
+    g.fillText("Δ flow B − A:  vermilion = more veh/h,  blue = fewer", 10*d, H-12*d);
+  },
+  valChart(){
+    const v=this.data.baseline?.meta.validation; if(!v) return;
+    $("c-valtext").textContent=`Simulated vs observed turning flows at the counted intersections: R² = ${v.turning_R2.toFixed(2)}, and ${Math.round(v.turning_GEH_lt5*100)}% are within the standard GEH < 5 tolerance (the professional target is 85%). The model carries ${Math.round(v.turning_ratio_sim_obs*100)}% of the counted volume; Because the trip table was fitted to these same counts, this is a goodness-of-fit check, not an independent test.`;
+  },
+
+  // ---------------- physics figures
+  physics(){ this.spaceTime(0); },
+  corridor(key){
+    this._corr=this._corr||{}; if(this._corr[key]) return this._corr[key];
+    const L=this.net.links; const re=new RegExp("^(East |West )?"+key+" (Street|Avenue)$");
+    const cand=L.map((l,i)=>({l,i})).filter(({l})=>re.test(l.name)&&l.xs.every(x=>x>-420&&x<460));
+    const eb=cand.filter(c=>c.l.xs[c.l.xs.length-1]>c.l.xs[0]), wb=cand.filter(c=>c.l.xs[c.l.xs.length-1]<=c.l.xs[0]);
+    const sum=a=>a.reduce((t,c)=>t+c.l.len,0); const pick=sum(eb)>=sum(wb)*0.8?eb:wb; const dir=pick===eb?"eastbound":"westbound";
+    pick.sort((p,q)=>dir==="eastbound"? p.l.xs[0]-q.l.xs[0] : q.l.xs[0]-p.l.xs[0]);
+    const off=new Map(); let o=0; const cross=[];
+    for(const c of pick){ off.set(c.i,o); o+=c.l.len;
+      const nm=L.find(m=>(m.to===c.l.to)&&m.name&&!re.test(m.name)); cross.push({y:o, link:c.i, node:c.l.to, name:nm?nm.name.replace(/^(North|South|East|West) /,"").replace(/ Street$/," St").replace(/ Avenue$/," Ave"):""}); }
+    return this._corr[key]={off,total:o,dir,cross,links:pick.map(c=>c.i)};
+  },
+  approaches(){
+    if(this._appr) return this._appr; const out=[];
+    for(const key of ["Green","Springfield","Daniel","John","Healey"]){ const cor=this.corridor(key); const sigs=this.data.baseline.meta.signals;
+      cor.links.forEach((li,idx)=>{ const L=this.net.links[li]; const p=sigs[L.to]; if(!p) return; if(!p.phases.some(ph=>ph.includes(li))) return;
+        const c=cor.cross.find(c=>c.link===li); if(!c||!c.name) return;
+        out.push({label:`${key} ${key==="Springfield"?"Ave":"St"} ${cor.dir} at ${c.name}`, key, li, prev: idx>0?cor.links[idx-1]:null, node:L.to}); }); }
+    return this._appr=out;
+  },
+  shock(ap){
+    const D=this.data[this.sel[0]]; if(!D) return null; const L=this.net.links; const {meta,u16,off}=D;
+    const Lli=L[ap.li].len, Lp=ap.prev!=null?L[ap.prev].len:0, Dmax=Math.min(Lli+Lp, 320);
+    const distOf=(li,pos)=> li===ap.li ? Lli-pos : (li===ap.prev ? Lli+(Lp-pos) : null);
+    const traj=[], stops=[];   // stops: [t, d, trajIndex]
+    for(let i=0;i<meta.starts.length;i++){ const st=meta.starts[i], n=meta.counts[i]; let tr=null, moving=true;
+      for(let kk=0;kk<n;kk++){ const base=(off[i]+kk)*2; const li=this.laneLink[u16[base]]; const d=distOf(li,u16[base+1]/10); if(d===null||d<-2||d>Dmax) continue;
+        let v=null; if(kk+1<n){ const li1=this.laneLink[u16[base+2]]; const d1=distOf(li1,u16[base+3]/10); if(d1!==null) v=d-d1; }
+        if(!tr){ tr=[]; traj.push({pts:tr, bus:meta.typ[i]===1}); }
+        tr.push([st+kk,d,v??0]);
+        if(v!==null){ if(moving && v<0.5 && d>0.5){ stops.push([st+kk,d,traj.length-1]); moving=false; } else if(v>=1.5) moving=true; } } }
+    const p=meta.signals[ap.node]; const ph=p.phases.findIndex(x=>x.includes(ap.li));
+    const state=t=>{ const T=meta.rec_start+t; const tau=((T+p.offset)%p.cycle+p.cycle)%p.cycle; let t0=0,st="R";
+      for(let j=0;j<p.phases.length;j++){ const gr=p.green[j]; if(j===ph) st= tau>=t0&&tau<t0+gr?"G": tau>=t0+gr&&tau<t0+gr+p.yellow?"Y":"R"; t0+=gr+p.yellow+p.allred; } return st; };
+    const reds=[]; let prev="G";
+    for(let t=0;t<meta.n_frames;t+=0.5){ const st=state(t); if(st==="R"&&prev!=="R") reds.push({rs:t}); if(st!=="R"&&prev==="R"&&reds.length) reds[reds.length-1].re=t; prev=st; }
+    const rhoJam=1/(2.05+4.5);   // cars per metre (mean driver s0 + team car length)
+    const crossAt=(tr,Dc)=>{ const P=tr.pts; for(let j=0;j+1<P.length;j++){ const [ta,da]=P[j],[tb,db]=P[j+1]; if(da>=Dc && db<Dc && tb-ta<1.5){ const f=(da-Dc)/(da-db); return [ta+f*(tb-ta), da-db]; } } return null; };
+    const cycles=[];
+    for(const r of reds){ if(r.re===undefined) continue;
+      // first stop of each car that joins the queue during this red (plus the start of green)
+      const seen=new Set(); const ss=[];
+      for(const x of stops.filter(x=>x[0]>=r.rs-1 && x[0]<=r.re+15).sort((a,b)=>a[0]-b[0])){ if(seen.has(x[2])) continue; seen.add(x[2]); ss.push(x); }
+      // keep stops that extend the queue backwards (each further from the light than the last)
+      // follow only the queue physically attached to this light: it starts at the stop line and each new
+      // car stops about one car length (+gap) behind the previous one; stops further away belong to other queues
+      const qs=[]; for(const x of ss){ if(x[1]>Lli-12) continue;
+        if(!qs.length){ if(x[1]<25) qs.push(x); continue; }
+        const gap=x[1]-qs[qs.length-1][1]; if(gap>2 && gap<=14) qs.push(x); }
+      if(qs.length<3) continue;
+      const mt=qs.reduce((a,x)=>a+x[0],0)/qs.length, md=qs.reduce((a,x)=>a+x[1],0)/qs.length;
+      let sxy=0,sxx=0; for(const [t,d] of qs){ sxy+=(t-mt)*(d-md); sxx+=(t-mt)**2; } if(sxx<1) continue; const w=sxy/sxx;
+      // independent arrival flow: the same cars, timed as they pass a line upstream of the queue
+      const Dc=Math.min(Dmax-5, qs[qs.length-1][1]+40);
+      const cr=qs.map(x=>crossAt(traj[x[2]],Dc)).filter(Boolean).sort((a,b)=>a[0]-b[0]);
+      let wTh=null, q=null, va=null;
+      if(cr.length>=3 && cr[cr.length-1][0]>cr[0][0]){ q=(cr.length-1)/(cr[cr.length-1][0]-cr[0][0]); va=cr.reduce((a,x)=>a+x[1],0)/cr.length; const rhoA=q/va; if(rhoJam>rhoA) wTh=q/(rhoJam-rhoA); }
+      const b=qs.length-1; cycles.push({rs:r.rs, re:r.re, w, wTh, q, va, pts:qs, t0:qs[0][0], d0:qs[0][1], t1:qs[b][0], d1:qs[b][1], n:qs.length}); }
+    return {traj, stops, cycles, Dmax, state};
+  },
+  spaceTime(k){
+    const cv=$("st-0"); if(!cv) return; const d=fitCanvas(cv); const g=cv.getContext("2d"); const W=cv.width,H=cv.height;
+    g.fillStyle=C.bg; g.fillRect(0,0,W,H);
+    const sel=$("c-appr"); const aps=this.approaches();
+    if(!sel.options.length){ this._shock=this._shock||{}; aps.forEach((a,i)=>{ const S=this._shock["baseline|"+i]||(this._shock["baseline|"+i]=this.shock(a));
+        if(!S || S.cycles.filter(c=>c.wTh).length<2) return; const o=document.createElement("option"); o.value=i; o.textContent=a.label; sel.appendChild(o); });
+      const opts=[...sel.options].map(o=>o.value); const pref=aps.findIndex(a=>a.key==="Green"&&/Sixth/.test(a.label));
+      sel.value = opts.includes(String(pref)) ? String(pref) : opts[0];
+      // pooled comparison over every listed light
+      const W=[],P=[]; for(const v of opts){ for(const c of this._shock["baseline|"+v].cycles){ if(c.wTh){ W.push(c.w); P.push(c.wTh);} } }
+      this._pooled={n:W.length, w:W.reduce((x,y)=>x+y,0)/W.length, p:P.reduce((x,y)=>x+y,0)/P.length}; }
+    const ap=aps[+sel.value]; if(!ap) return;
+    if(this.sel[0]==="pedmall" && ap.key==="Green"){ g.fillStyle=C.muted; g.font=`${14*d}px "IBM Plex Sans", sans-serif`; g.textAlign="center"; g.fillText("Green St is closed to vehicles in scenario A's current setting",W/2,H/2); $("shock-stats").innerHTML=""; return; }
+    this._shock=this._shock||{}; const ck=this.sel[0]+"|"+sel.value; const S=this._shock[ck]||(this._shock[ck]=this.shock(ap)); if(!S) return;
+    const w0=+$("c-win").value, w1=w0+360; const D=this.data[this.sel[0]];
+    const padL=58*d, padB=34*d, padT=22*d, padR=14*d;
+    const qmax=Math.max(20,...S.cycles.map(c=>c.d1)); const Dp=Math.min(S.Dmax, Math.max(70, Math.ceil((qmax*2.2+20)/10)*10));
+    const X=t=>padL+(W-padL-padR)*(t-w0)/(w1-w0), Y=dd=>padT+(H-padB-padT)*dd/Dp;
+    g.font=`${11*d}px "IBM Plex Mono", monospace`; g.lineWidth=1*d;
+    for(let t=w0;t<=w1;t+=60){ g.strokeStyle=C.line; g.beginPath(); g.moveTo(X(t),padT); g.lineTo(X(t),H-padB); g.stroke(); const c=D.meta.t0_clock+t; g.fillStyle=C.muted; g.textAlign="center"; g.fillText(`${Math.floor(c/3600)}:${String(Math.floor(c%3600/60)).padStart(2,"0")}`,X(t),H-padB+15*d); }
+    g.fillText("time →",(padL+W)/2,H-4*d);
+    g.textAlign="right"; for(let dd=0;dd<=Dp;dd+=(Dp>150?50:20)){ g.strokeStyle=C.line; g.beginPath(); g.moveTo(padL,Y(dd)); g.lineTo(W-padR,Y(dd)); g.stroke(); g.fillStyle=C.muted; g.fillText(dd===0?"light":dd+" m",padL-6*d,Y(dd)+4*d); }
+    g.save(); g.translate(12*d,(H-padB+padT)/2); g.rotate(-Math.PI/2); g.textAlign="center"; g.fillText("distance before the light",0,0); g.restore();
+    // signal bar
+    for(let t=w0;t<w1;t+=0.5){ const st=S.state(t); g.fillStyle= st==="G"?C.fast:st==="Y"?C.mid:C.slow; g.fillRect(X(t),padT-12*d,X(t+0.5)-X(t)+0.5,7*d); }
+    // trajectories
+    g.save(); g.beginPath(); g.rect(padL,padT,W-padL-padR,H-padB-padT); g.clip();
+    g.lineWidth=1.8*d; g.lineCap="round";
+    for(const tr of S.traj){ const pts=tr.pts; if(pts[pts.length-1][0]<w0||pts[0][0]>w1) continue;
+      for(let j=0;j+1<pts.length;j++){ const [ta,da,va]=pts[j], [tb,db]=pts[j+1]; if(tb<w0||ta>w1||tb-ta>1.5) continue;
+        g.strokeStyle= tr.bus?C.bus:speedColor(va); g.beginPath(); g.moveTo(X(ta),Y(da)); g.lineTo(X(tb),Y(db)); g.stroke(); } }
+    // stop points + fitted shock lines
+    g.fillStyle=C.ink; for(const c of S.cycles) for(const [t,dd] of c.pts){ if(t<w0||t>w1) continue; g.beginPath(); g.arc(X(t),Y(dd),3.2*d,0,2*Math.PI); g.fill(); }
+    g.strokeStyle=C.ink; g.lineWidth=1.6*d; g.setLineDash([6*d,4*d]); g.font=`600 ${11*d}px "IBM Plex Sans", sans-serif`; g.textAlign="left";
+    for(const c of S.cycles){ if(c.t1<w0||c.t0>w1) continue; const mt=(c.t0+c.t1)/2, md=c.pts.reduce((a,x)=>a+x[1],0)/c.pts.length, mtt=c.pts.reduce((a,x)=>a+x[0],0)/c.pts.length; const ta=c.t0-3, tb=c.t1+6; const da=md+(ta-mtt)*c.w, db=md+(tb-mtt)*c.w;
+      g.beginPath(); g.moveTo(X(ta),Y(da)); g.lineTo(X(tb),Y(db)); g.stroke(); g.fillStyle=C.ink; g.fillText(`w = ${c.w.toFixed(1)} m/s`, X(tb)+4*d, Y(db)+4*d); }
+    g.setLineDash([]); g.restore();
+    // summary
+    const cs=S.cycles.filter(c=>c.wTh!==null && isFinite(c.wTh)); const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+    const wm=mean(cs.map(c=>c.w)), wt=mean(cs.map(c=>c.wTh));
+    $("shock-stats").innerHTML = cs.length? `<span>Measured in simulation</span><span>${wm.toFixed(2)} m/s</span><span>LWR prediction</span><span>${wt.toFixed(2)} m/s</span><span>Difference</span><span>${((wm-wt)/wt*100).toFixed(0)}%</span><span>Red phases fitted</span><span>${cs.length}</span>${this._pooled?`<span>All ${sel.options.length} lights pooled (${this._pooled.n} red phases)</span><span>${this._pooled.w.toFixed(2)} vs ${this._pooled.p.toFixed(2)} m/s</span>`:""}<span>Arrival flow (mean)</span><span>${Math.round(mean(cs.map(c=>c.q))*3600)} cars/h</span>` : `<span>Not enough queued cycles at this light to fit.</span><span></span>`;
+  },
+  fdPoints(s){
+    this._fd=this._fd||{}; if(this._fd[s]) return this._fd[s];
+    const D=this.data[s]; const L=this.net.links; const {meta,u16,off}=D; const nM=Math.ceil(meta.n_frames/60), nL=L.length;
+    const cnt=new Float32Array(nM*nL), spd=new Float32Array(nM*nL);
+    for(let i=0;i<meta.starts.length;i++){ const st=meta.starts[i], n=meta.counts[i];
+      for(let kk=0;kk+1<n;kk++){ const base=(off[i]+kk)*2; const li=this.laneLink[u16[base]]; if(this.laneLink[u16[base+2]]!==li) continue;
+        const v=(u16[base+3]-u16[base+1])/10; const m=Math.floor((st+kk)/60); cnt[m*nL+li]+=1; spd[m*nL+li]+=v; } }
+    const out=[];
+    for(let m=0;m<nM;m++) for(let li=0;li<nL;li++){ const c=cnt[m*nL+li]; if(c<5) continue; const l=L[li]; if(l.len<80) continue;
+      const kden=(c/60)/(l.len*l.lanes)*1000; const v=spd[m*nL+li]/c; out.push(kden, kden*v*3.6); }
+    return this._fd[s]=out;
+  },
+  fundamental(){
+    const cv=$("c-fd"); if(!cv) return; const d=fitCanvas(cv); const g=cv.getContext("2d"); const W=cv.width,H=cv.height;
+    g.fillStyle=C.bg; g.fillRect(0,0,W,H);
+    const padL=52*d,padB=40*d,padT=10*d,padR=12*d; const kmax=160, qmax=2000;
+    const X=v=>padL+(W-padL-padR)*v/kmax, Y=v=>H-padB-(H-padB-padT)*v/qmax;
+    g.strokeStyle=C.line; g.fillStyle=C.muted; g.lineWidth=1*d; g.font=`${10.5*d}px "IBM Plex Mono", monospace`;
+    for(let v=0;v<=kmax;v+=20){ g.beginPath(); g.moveTo(X(v),padT); g.lineTo(X(v),H-padB); g.stroke(); g.textAlign="center"; g.fillText(v,X(v),H-padB+14*d); }
+    for(let v=0;v<=qmax;v+=500){ g.beginPath(); g.moveTo(padL,Y(v)); g.lineTo(W-padR,Y(v)); g.stroke(); g.textAlign="right"; g.fillText(v,padL-6*d,Y(v)+4*d); }
+    g.textAlign="center"; g.fillText("density ρ (cars per km per lane)",(padL+W)/2,H-6*d);
+    g.save(); g.translate(13*d,(H-padB)/2); g.rotate(-Math.PI/2); g.fillText("flow q (cars per hour per lane)",0,0); g.restore();
+    [0,1].forEach(k=>{ const pts=this.fdPoints(this.sel[k]); g.fillStyle=k?C.b:C.a; g.globalAlpha=0.22; const r=2*d;
+      for(let j=0;j<pts.length;j+=2){ if(pts[j]>kmax) continue; g.fillRect(X(pts[j])-r/2,Y(Math.min(pts[j+1],qmax))-r/2,r,r); } });
+    g.globalAlpha=1;
+    // IDM equilibrium curve (25 mph street)
+    const v0=11.18*1.05, T=1.2, s0=2, len=4.6; g.strokeStyle=C.ink; g.lineWidth=2*d; g.beginPath(); let first=true;
+    for(let v=0; v<v0*0.999; v+=v0/400){ const se=(s0+v*T)/Math.sqrt(1-(v/v0)**4); const rho=1000/(se+len); const q=rho*v*3.6; if(rho>kmax) continue;
+      first? g.moveTo(X(rho),Y(q)) : g.lineTo(X(rho),Y(q)); first=false; }
+    g.stroke();
+    g.fillStyle=C.ink; g.textAlign="left"; g.font=`600 ${11*d}px "IBM Plex Sans", sans-serif`;
+    g.fillText("IDM equilibrium q(ρ)",X(42),Y(1930));
+    g.font=`${10.5*d}px "IBM Plex Sans", sans-serif`; g.fillStyle=C.muted;
+    g.fillText("free flow",X(4),Y(1250)); g.textAlign="right"; g.fillText("congested",X(150),Y(420));
+    g.fillStyle=C.a; g.fillRect(W-padR-170*d,padT+6*d,9*d,9*d); g.fillStyle=C.muted; g.textAlign="left"; g.fillText("A",W-padR-156*d,padT+14*d);
+    g.fillStyle=C.b; g.fillRect(W-padR-130*d,padT+6*d,9*d,9*d); g.fillStyle=C.muted; g.fillText("B (simulated)",W-padR-116*d,padT+14*d);
+  },
+  camFig(){
+    const w=this.webcam, el=$("c-cam"); if(!w||!el) return;
+    const W=Math.max(320,Math.round(el.clientWidth||760)),H=260,pl=40,pr=10,pt=18,pb=30; const t0=7*3600,t1=17.25*3600;
+    const mx=Math.max(...w.profile.map(p=>p[1]))*1.12;
+    const X=t=>pl+(W-pl-pr)*(t-t0)/(t1-t0), Y=v=>H-pb-(H-pb-pt)*v/mx;
+    let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="People on the Quad by time of day">`;
+    for(const c of w.changes){ const tc=+c.slice(0,2)*3600+ +c.slice(3)*60; g+=`<rect x="${X(tc)}" y="${pt}" width="${X(tc+600)-X(tc)}" height="${H-pb-pt}" fill="var(--mid)" opacity="0.28"/>`; }
+    for(let v=0;v<=mx;v+=1){ g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text class="svgt" x="${pl-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`; }
+    const bw=(X(300)-X(0))*0.85;
+    for(const [t,v] of w.profile){ if(t<t0||t>t1) continue; g+=`<rect x="${X(t)+0.5}" y="${Y(v)}" width="${bw}" height="${Y(0)-Y(v)}" fill="var(--b)" opacity="0.85"/>`; }
+    for(let h=7;h<=17;h++){ if(W<560 && h%2) continue; g+=`<text class="svgt" x="${X(h*3600)}" y="${H-10}" text-anchor="middle">${h>12?h-12:h}${h<12?" AM":" PM"}</text>`; }
+    g+=`<text class="svgt" x="${pl}" y="${pt-6}">people in view (mean per frame)</text></svg>`;
+    el.innerHTML=g;
+    $("cam-meas").textContent=w.measured_ratio.toFixed(1)+"×"; $("cam-frames").textContent=w.frames.toLocaleString();
+    $("cam-verdict").innerHTML=`The measured surge is within ${Math.abs((w.measured_ratio-w.assumed_ratio)/w.assumed_ratio*100).toFixed(0)}% of the assumption. Individual class changes ranged from ${Math.min(...w.surges.map(s=>s.ratio)).toFixed(1)}× to ${Math.max(...w.surges.map(s=>s.ratio)).toFixed(0)}×, because only a handful of people are in view at once.`;
+  },
+  chart(){ this.streets(); this.physics(); this.camFig(); },
+  chartHead(){},
+  kpis(){
+    const S=this.stats?.stats; const A=S?.[this.sel[0]], B=S?.[this.sel[1]]; const el=$("c-kpis"); if(!A||!B||!el) return;
+    const items=[["Car trip time","mean_travel_time_s",v=>(v/60).toFixed(1)+" min",-1],
+                 ["Bus time through the area","bus_mean_time_s",v=>(v/60).toFixed(1)+" min",-1],
+                 ["Pedestrian wait at crosswalks","ped_mean_wait_s",v=>v.toFixed(1)+" s",-1],
+                 ["Total time spent driving","vehicle_hours",v=>Math.round(v)+" veh·h",-1]];
+    const nameA=SCEN[this.sel[0]].split(":")[0], nameB=SCEN[this.sel[1]].split(":")[0];
+    let html="";
+    for(const [title,key,fmt,good] of items){
+      const a=A[key], b=B[key]; if(!a||!b) continue;
+      const W=320, bh=16, gap=10, lab=74, right=78, H=2*bh+gap+18;
+      const mx=Math.max(a.mean+a.ci95,b.mean+b.ci95)*1.05; const X=v=>lab+(W-lab-right)*v/mx;
+      const bar=(y,m,col,name)=>`<text class="svgt" x="0" y="${y+bh-4}">${name}</text>
+        <rect x="${lab}" y="${y}" width="${Math.max(1,X(m.mean)-lab)}" height="${bh}" fill="${col}" opacity="${col==='var(--b)'?0.85:0.8}"/>
+        <line x1="${X(m.mean-m.ci95)}" x2="${X(m.mean+m.ci95)}" y1="${y+bh/2}" y2="${y+bh/2}" stroke="var(--ink)" stroke-width="1.2"/>
+        <line x1="${X(m.mean-m.ci95)}" x2="${X(m.mean-m.ci95)}" y1="${y+3}" y2="${y+bh-3}" stroke="var(--ink)" stroke-width="1.2"/>
+        <line x1="${X(m.mean+m.ci95)}" x2="${X(m.mean+m.ci95)}" y1="${y+3}" y2="${y+bh-3}" stroke="var(--ink)" stroke-width="1.2"/>
+        <text class="svgv" x="${X(m.mean+m.ci95)+6}" y="${y+bh-4}">${fmt(m.mean)}</text>`;
+      const sig=Math.abs(b.mean-a.mean)>a.ci95+b.ci95; const pct=(b.mean-a.mean)/a.mean*100;
+      const better=(b.mean-a.mean)*good>0;
+      const verdict= sig ? `B is ${Math.abs(pct).toFixed(0)}% ${pct<0?"lower":"higher"}: ${better?"better":"worse"} than A` : `No real difference (${pct>0?"+":""}${pct.toFixed(1)}%, within noise)`;
+      html+=`<div class="kpi"><h4>${title}</h4><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}: A ${fmt(a.mean)}, B ${fmt(b.mean)}">
+        ${bar(0,a,"var(--a)","A")}${bar(bh+gap,b,"var(--b)","B")}
+        <line x1="${lab}" x2="${lab}" y1="-2" y2="${2*bh+gap+2}" stroke="var(--casing)"/></svg>
+        <div class="verdict${sig?" sig":""}">${verdict}</div></div>`;
+    }
+    el.innerHTML=html+`<div class="verdict" style="grid-column:1/-1;margin-top:-6px">A = ${nameA} · B = ${nameB}</div>`;
+  },
+  streets(){
+    const S=this.stats?.stats; const el=$("c-streets"); if(!S||!el) return;
+    const fa=S[this.sel[0]].link_flow, fb=S[this.sel[1]].link_flow;
+    if(this.sel[0]===this.sel[1]){ el.innerHTML=`<p class="note">Choose two different scenarios for panels A and B to see where traffic shifts.</p>`; return; }
+    const short=n=>n.replace(/^(North|South|East|West) /,"").replace(/ Street$/," St").replace(/ Avenue$/," Ave").replace(/ Drive$/," Dr").replace(/ Boulevard$/," Blvd");
+    const agg={}; const seen=new Set();
+    this.net.links.forEach((l,i)=>{ if(!l.name) return; const key=l.green?"Green St (Wright–First)":short(l.name);
+      const g=agg[key]||(agg[key]={fa:0,fb:0,len:0}); g.fa+=fa[i]*l.len; g.fb+=fb[i]*l.len;
+      const sk=Math.min(l.from,l.to)+"-"+Math.max(l.from,l.to)+"-"+Math.round(l.len); if(!seen.has(sk)){ seen.add(sk); g.len+=l.len; } });
+    let rows=Object.entries(agg).filter(([k,g])=>g.len>150).map(([k,g])=>({k, a:g.fa/g.len, b:g.fb/g.len, d:(g.fb-g.fa)/g.len}));
+    rows.sort((x,y)=>Math.abs(y.d)-Math.abs(x.d)); rows=rows.slice(0,9).sort((x,y)=>y.d-x.d);
+    const W=560, rh=24, lab=170, H=rows.length*rh+26; const mx=Math.max(...rows.map(r=>Math.abs(r.d)))*1.25||1;
+    const zero=lab+(W-lab)/2, X=v=>zero+(W-lab)/2*v/mx;
+    let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Change in traffic by street">`;
+    svg+=`<text class="svgt" x="${X(-mx*0.95)}" y="10">◀ fewer cars</text><text class="svgt" x="${X(mx*0.95)}" y="10" text-anchor="end">more cars ▶</text>`;
+    rows.forEach((r,j)=>{ const y=18+j*rh; const col=r.d>0?"var(--slow)":"var(--less)";
+      svg+=`<text class="svgl" x="0" y="${y+15}">${r.k}</text>
+        <rect x="${Math.min(X(0),X(r.d))}" y="${y+3}" width="${Math.max(1,Math.abs(X(r.d)-X(0)))}" height="${rh-8}" fill="${col}" opacity="0.85"/>
+        <text class="svgv" x="${r.d>0?X(r.d)+6:X(r.d)-6}" y="${y+15}" text-anchor="${r.d>0?"start":"end"}">${r.d>0?"+":"−"}${Math.round(Math.abs(r.d))}/h</text>
+        <text class="svgt" x="${r.d>0?X(0)-6:X(0)+6}" y="${y+15}" text-anchor="${r.d>0?"end":"start"}">${Math.round(r.a)}→${Math.round(r.b)}</text>`; });
+    svg+=`<line x1="${X(0)}" x2="${X(0)}" y1="14" y2="${H}" stroke="var(--ink)" stroke-width="1"/></svg>`;
+    el.innerHTML=svg;
+  }
+};
+function mulberry(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+
+// ======================= main loop
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(0.1,(now-last)/1000); last=now;
+  requestAnimationFrame(loop);
+  try{
+    Camp.render(dt);
+  }catch(e){ if(!loop.err){ loop.err=1; showErr(e); } }
+}
+requestAnimationFrame(loop);
+Camp.init().catch(showErr);
+</script>
