@@ -23,6 +23,14 @@ BLOCK_STOP_X = 2.0 * BLOCK_SIDE
 BLOCK_N_CARS = 8
 BLOCK_T_TOTAL = 90.0
 
+#straight multilane road with a slow truck that polite cars merge around
+MERGE_N_CARS = 16       #including the truck
+MERGE_N_LANES = 2
+MERGE_T_TOTAL = 100.0
+MERGE_TRUCK_V0 = 10.0
+MERGE_CAR_V0 = 25.0
+MERGE_POLITENESS = 0.5  #between selfish (0) and balanced (1)
+
 
 def step(cars, xs, vs, dt, road_length=None):
     #one euler step using simulation.simulate; if road_length is given the road is a
@@ -155,6 +163,138 @@ def run_control_simulation(
         "block_side": side,
     }
     return cars, history
+
+
+def run_merge_simulation(
+    n_cars=MERGE_N_CARS,
+    n_lanes=MERGE_N_LANES,
+    dt=DT,
+    t_total=MERGE_T_TOTAL,
+    truck_v0=MERGE_TRUCK_V0,
+    car_v0=MERGE_CAR_V0,
+    p=MERGE_POLITENESS,
+    seed=0,
+):
+    #open straight road, a slow truck in the right lane and polite cars behind it.
+    #cars use mobil to merge left, pass the truck, and (symmetric rules) may drift back.
+    rng = np.random.default_rng(seed)
+
+    #car 0 is the truck, in the rightmost lane well ahead of the pack
+    truck = Car(x=250.0, v=truck_v0, v0=truck_v0, length=12.0, lane=n_lanes - 1, p=p)
+    cars = [truck]
+
+    #remaining cars spread over all lanes behind the truck, slightly varied desired speeds
+    per_lane = int(np.ceil((n_cars - 1) / n_lanes))
+    spacing = 220.0 / per_lane
+    for k in range(n_cars - 1):
+        lane = k % n_lanes
+        x = (k // n_lanes) * spacing + lane * spacing / 2  #stagger lanes so cars aren't side by side
+        v0 = car_v0 + rng.normal(0.0, 1.5)
+        cars.append(Car(x=x, v=0.8 * v0, v0=v0, length=5.0, lane=lane, p=p))
+
+    n = len(cars)
+    n_steps = int(t_total / dt)
+    xs = np.array([c.x for c in cars], dtype=float)
+    vs = np.array([c.v for c in cars], dtype=float)
+    lanes = np.array([c.lane for c in cars], dtype=int)
+
+    t_hist = np.zeros(n_steps + 1)
+    x_hist = np.zeros((n_steps + 1, n))
+    v_hist = np.zeros((n_steps + 1, n))
+    lane_hist = np.zeros((n_steps + 1, n), dtype=int)
+    x_hist[0], v_hist[0], lane_hist[0] = xs, vs, lanes
+
+    for k in range(n_steps):
+        xs, vs = step(cars, xs, vs, dt, road_length=None)
+        lanes = np.array([c.lane for c in cars], dtype=int)
+        Simulation.mobil_lane_change(Simulation, cars, xs, vs, lanes, n_lanes, None, rng, dt)
+        t_hist[k + 1] = (k + 1) * dt
+        x_hist[k + 1] = xs
+        v_hist[k + 1] = vs
+        lane_hist[k + 1] = [c.lane for c in cars]
+
+    history = {
+        "t": t_hist,
+        "x": x_hist,
+        "v": v_hist,
+        "lane": lane_hist,
+        "n_lanes": n_lanes,
+        "truck_idx": 0,
+        "road_length": None,
+        "controls": [],
+    }
+    return cars, history
+
+
+def _smooth_lanes(lane_hist, dt, change_time=1.5):
+    #lane changes are instant in the model; slide the drawn position over change_time seconds.
+    y = lane_hist.astype(float).copy()
+    max_step = dt / change_time
+    for k in range(1, len(y)):
+        y[k] = y[k - 1] + np.clip(lane_hist[k] - y[k - 1], -max_step, max_step)
+    return y
+
+
+def animate_merge(history, interval=30, behind=250.0, ahead=200.0, save_path=None):
+    #straight multilane road, camera follows the truck. left lane (0) is drawn on top.
+    x_hist, v_hist = history["x"], history["v"]
+    n_lanes = history["n_lanes"]
+    truck = history["truck_idx"]
+    t = history["t"]
+    dt = t[1] - t[0]
+    n_frames, n_cars = x_hist.shape
+    stride = max(1, n_frames // 400)
+    frames = np.arange(0, n_frames, stride)
+
+    lane_w = 3.7  #m, standard us lane width
+    y_hist = (n_lanes - 1 - _smooth_lanes(history["lane"], dt)) * lane_w
+    is_car = np.arange(n_cars) != truck
+
+    vmax = max(float(np.max(v_hist)), 1.0)
+    norm = Normalize(vmin=0.0, vmax=vmax)
+    cmap = plt.cm.RdYlGn
+
+    fig, ax = plt.subplots(figsize=(12, 3.5))
+    x_lo, x_hi = float(np.min(x_hist)) - behind, float(np.max(x_hist)) + ahead
+    top = n_lanes * lane_w - lane_w / 2
+    ax.fill_between([x_lo, x_hi], -lane_w / 2, top, color="0.75", zorder=0)
+    for edge in (-lane_w / 2, top):
+        ax.plot([x_lo, x_hi], [edge, edge], color="0.2", lw=2, zorder=1)
+    for k in range(1, n_lanes):
+        y = k * lane_w - lane_w / 2
+        ax.plot([x_lo, x_hi], [y, y], color="white", lw=1.5, ls=(0, (6, 9)), zorder=1)
+
+    scat = ax.scatter([], [], s=90, c=[], cmap=cmap, norm=norm, marker="s",
+                      edgecolors="k", zorder=3)
+    truck_dot = ax.scatter([], [], s=420, c="0.25", marker="s", edgecolors="k", zorder=3)
+    title = ax.set_title(" ")  #placeholder so tight_layout leaves room
+    ax.set_ylim(-lane_w, top + lane_w / 2)
+    ax.set_yticks([])
+    ax.set_xlabel("position along road (m)")
+    cbar = fig.colorbar(scat, ax=ax, fraction=0.03, pad=0.02)
+    cbar.set_label("speed (m/s)")
+
+    n_changes = np.concatenate([[0], np.cumsum(np.abs(np.diff(history["lane"], axis=0)).sum(axis=1))])
+
+    def update(fi):
+        i = frames[fi]
+        xt = x_hist[i, truck]
+        ax.set_xlim(xt - behind, xt + ahead)
+        scat.set_offsets(np.column_stack([x_hist[i, is_car], y_hist[i, is_car]]))
+        scat.set_array(v_hist[i, is_car])
+        truck_dot.set_offsets([[xt, y_hist[i, truck]]])
+        title.set_text(f"merging past a slow truck  t = {t[i]:.1f} s  "
+                       f"lane changes so far: {n_changes[i]}")
+        return scat, truck_dot, title
+
+    anim = FuncAnimation(fig, update, frames=len(frames), interval=interval,
+                         blit=False, repeat=True)
+    fig._traffic_anim = anim
+    plt.tight_layout()
+    if save_path is not None:
+        anim.save(save_path, writer="pillow", fps=30)
+    plt.show()
+    return anim
 
 
 def _curve_to_circle(xs, road_length):
@@ -364,10 +504,19 @@ def demo_block(grid=True):
     return history
 
 
+def demo_merge(grid=True):
+    #polite cars on a two-lane straight road merging around a slow truck.
+    #grid is ignored: the folded space-time plot needs a ring road.
+    _cars, history = run_merge_simulation()
+    animate_merge(history)
+    return history
+
+
 #add new demos here so they show up on the command line
 DEMOS = {
     "circle": demo_circle,
     "block": demo_block,
+    "merge": demo_merge,
 }
 
 

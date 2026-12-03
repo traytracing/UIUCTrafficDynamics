@@ -41,7 +41,7 @@ class Car:
         self.delta, self.length = delta, length
         self.p, self.lc_timer, self.lane = p, lc_timer, lane
 
-    def idm_accel(self, v, s, del_v, free):
+    def idm_accel(self, s, del_v, free):
         
         """
         This acceleration model is presented here: 
@@ -54,9 +54,9 @@ class Car:
 
         """
 
-        s_star = self.s0 + v*self.T + (v*del_v)/(2*np.sqrt(self.a*self.b)) if not free else 0
+        s_star = self.s0 + self.v*self.T + (self.v*del_v)/(2*np.sqrt(self.a*self.b)) if not free else 0
         
-        return self.a*(1-(v/self.v0)**self.delta-(s_star/s)**2)
+        return self.a*(1-(self.v/self.v0)**self.delta-(s_star/s)**2)
     
 
 class Simulation:
@@ -107,8 +107,6 @@ class Simulation:
                 
         return leader, follower
     
-    
-    #def idm_accel(self, v, s, del_v, free):
 
     def accel(i, j, cars, xs, vs, road_length):
 
@@ -116,7 +114,7 @@ class Simulation:
             return 0.0 # no follower (result of calls from MOBIL lane change)
 
         if j == -1: 
-            return cars[i].idm_accel(vs[i], 1.0, 0.0, True)
+            return cars[i].idm_accel(1.0, 0.0, True)
         
         gap = xs[j] - xs[i]
 
@@ -126,7 +124,7 @@ class Simulation:
         s = gap - cars[j].length  # bumper-to-bumper
         del_v = vs[i] - vs[j]  # positive del_v means vehicle is approaching vehicle in front
         
-        return cars[i].idm_accel(vs[i], s, del_v, s>=300)
+        return cars[i].idm_accel(s, del_v, s>=300)
 
     
     def mobil_lane_change(self, cars, xs, vs, lanes, n_lanes, road_length, rng, dt, b_safe=4.0, 
