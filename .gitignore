@@ -1,2 +1,4 @@
 __pycache__/
 ring.gif
+.venv/
+.DS_Store
