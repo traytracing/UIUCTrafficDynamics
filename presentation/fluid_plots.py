@@ -17,6 +17,12 @@ CAR = Car(v0=15.0, length=5.0)
 KERNEL = 15.0
 
 
+def idm(car, v, s, dv, free=False):
+    #Car.idm_accel reads car.v; this takes v explicitly so whole arrays of speeds work at once.
+    s_star = 0 if free else car.s0 + v * car.T + v * dv / (2 * np.sqrt(car.a * car.b))
+    return car.a * (1 - (v / car.v0) ** car.delta - (s_star / s) ** 2)
+
+
 def ring_run(road_length, n_cars, t_total, noise=0.5, seed=0, car=CAR, kick=None):
     #single-lane ring with no overtaking, so car i's leader is always car i+1.
     #kick = (start, duration, slow_v0) makes car 0 briefly want to drive slower.
@@ -33,9 +39,9 @@ def ring_run(road_length, n_cars, t_total, noise=0.5, seed=0, car=CAR, kick=None
     for k in range(n_steps):
         lead = np.roll(np.arange(n_cars), -1)
         gap = (xs[lead] - xs) % road_length - car.length
-        acc = car.idm_accel(vs, np.maximum(gap, 0.1), vs - vs[lead], False)
+        acc = idm(car, vs, np.maximum(gap, 0.1), vs - vs[lead], False)
         if kick and kick[0] <= k * DT < kick[0] + kick[1]:
-            acc[0] = slow.idm_accel(vs[0], max(gap[0], 0.1), vs[0] - vs[1], False)
+            acc[0] = idm(slow, vs[0], max(gap[0], 0.1), vs[0] - vs[1], False)
         vs = np.maximum(vs + acc * DT, 0.0)
         xs = xs + vs * DT
         x_hist[k + 1], v_hist[k + 1] = xs, vs
@@ -49,7 +55,7 @@ def equilibrium_speed(gap, car=CAR):
     lo, hi = 0.0, car.v0
     for _ in range(60):
         mid = 0.5 * (lo + hi)
-        if car.idm_accel(mid, gap, 0.0, False) > 0:
+        if idm(car, mid, gap, 0.0, False) > 0:
             lo = mid
         else:
             hi = mid
@@ -68,10 +74,10 @@ def fields(x_hist, v_hist, road_length, n_bins=200, width=KERNEL):
 
 def stability_margin(gap, car=CAR):
     #wilson string stability, f_v^2/2 - f_v*f_dvlead - f_s >= 0 with dvlead = v_leader - v;
-    #idm_accel takes dv = v - v_leader, so f_dvlead = -f_dv and the middle term flips sign.
+    #idm takes dv = v - v_leader, so f_dvlead = -f_dv and the middle term flips sign.
     v = equilibrium_speed(gap, car)
     h = 1e-4
-    f = lambda s, vv, dv: car.idm_accel(vv, s, dv, False)
+    f = lambda s, vv, dv: idm(car, vv, s, dv, False)
     f_s = (f(gap + h, v, 0) - f(gap - h, v, 0)) / (2 * h)
     f_v = (f(gap, v + h, 0) - f(gap, v - h, 0)) / (2 * h)
     f_dv = (f(gap, v, h) - f(gap, v, -h)) / (2 * h)

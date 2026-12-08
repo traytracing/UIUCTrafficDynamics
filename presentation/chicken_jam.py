@@ -11,7 +11,7 @@ from matplotlib.collections import LineCollection
 from matplotlib.patches import Circle, Ellipse, FancyBboxPatch, Polygon, Rectangle
 from PIL import Image
 
-from fluid_plots import CAR, DT, KERNEL, equilibrium_speed, fields, stability_margin
+from fluid_plots import CAR, DT, KERNEL, equilibrium_speed, fields, idm, stability_margin
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "chicken")
 ROAD = 400.0
@@ -69,11 +69,11 @@ def ring_chicken(n_cars, road=ROAD, t_total=T_TOTAL):
     for k in range(n_steps):
         t = k * DT
         gap = (xs[lead] - xs) % road - CAR.length
-        acc = CAR.idm_accel(vs, np.maximum(gap, 0.1), vs - vs[lead], False)
+        acc = idm(CAR, vs, np.maximum(gap, 0.1), vs - vs[lead], False)
         if chicken_on_road(t):
             g = (x_c - xs) % road
             sees = (g < gap) & (g < road / 2)
-            acc_c = CAR.idm_accel(vs, np.maximum(g - 0.5, 0.1), vs, False)
+            acc_c = idm(CAR, vs, np.maximum(g - 0.5, 0.1), vs, False)
             acc = np.where(sees, np.minimum(acc, acc_c), acc)
         #real brakes top out around 8 m/s^2
         acc = np.maximum(acc, -B_MAX)
